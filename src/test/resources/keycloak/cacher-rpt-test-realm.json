@@ -1,0 +1,248 @@
+{
+  "realm": "cacher-rpt-test",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 180,
+  "roles": {
+    "realm": [
+      {
+        "name": "cache-reader"
+      },
+      {
+        "name": "cache-maker"
+      },
+      {
+        "name": "cache-checker"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "reader",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "KeycloakTest123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "cache-reader"
+      ],
+      "email": "reader@example.test"
+    },
+    {
+      "username": "maker",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "KeycloakTest123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "cache-maker"
+      ],
+      "email": "maker@example.test"
+    },
+    {
+      "username": "checker",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "KeycloakTest123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "cache-checker"
+      ],
+      "email": "checker@example.test"
+    },
+    {
+      "username": "checker2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "KeycloakTest123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "cache-checker"
+      ],
+      "email": "checker2@example.test"
+    },
+    {
+      "username": "no-permissions",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "KeycloakTest123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [],
+      "email": "no-permissions@example.test"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "test-login",
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "cacher-api",
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "secret": "isolated-test-only",
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": false,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "resources": [
+          {
+            "name": "cache-records",
+            "ownerManagedAccess": false,
+            "scopes": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "update"
+              },
+              {
+                "name": "approve"
+              },
+              {
+                "name": "reject"
+              }
+            ]
+          }
+        ],
+        "scopes": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "update"
+          },
+          {
+            "name": "approve"
+          },
+          {
+            "name": "reject"
+          }
+        ],
+        "policies": [
+          {
+            "name": "has-read",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "roles": "[{\"id\": \"cache-reader\", \"required\": false}, {\"id\": \"cache-maker\", \"required\": false}, {\"id\": \"cache-checker\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "allow-read",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"cache-records\"]",
+              "scopes": "[\"read\"]",
+              "applyPolicies": "[\"has-read\"]"
+            }
+          },
+          {
+            "name": "has-update",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "roles": "[{\"id\": \"cache-maker\", \"required\": false}, {\"id\": \"cache-checker\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "allow-update",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"cache-records\"]",
+              "scopes": "[\"update\"]",
+              "applyPolicies": "[\"has-update\"]"
+            }
+          },
+          {
+            "name": "has-approve",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "roles": "[{\"id\": \"cache-checker\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "allow-approve",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"cache-records\"]",
+              "scopes": "[\"approve\"]",
+              "applyPolicies": "[\"has-approve\"]"
+            }
+          },
+          {
+            "name": "has-reject",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "roles": "[{\"id\": \"cache-checker\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "allow-reject",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"cache-records\"]",
+              "scopes": "[\"reject\"]",
+              "applyPolicies": "[\"has-reject\"]"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

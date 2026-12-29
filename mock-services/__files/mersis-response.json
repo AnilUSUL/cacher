@@ -1,0 +1,37 @@
+{{parseJson request.body 'input'}}{
+  "serviceCode": "MERSIS",
+  "mock": true,
+  "success": true,
+  "result": {
+    "kullaniciAdi": {{{toJson input.kullaniciAdi}}},
+    "kullaniciAdiSoyadi": {{{toJson input.kullaniciAdiSoyadi}}},
+    "detayReferansNo": {{{toJson input.detayReferansNo}}},
+    "name": "Örnek Test Şirketi",
+    "status": "ACTIVE",
+    "NACEBilgileri": {
+      "NACEListesi": [
+        {"NaceKodu": "23.23.23"},
+        {"NaceKodu": "43.43.43"}
+      ]
+    },
+    "sermayeBilgileri": {
+      "sermayeListesi": [{
+        "tcNo": "98700078123",
+        "vergiNo": "22700078111",
+        "ortakAdi": "Ali Orhan",
+        "şirketinToplamSermayesi": "200,000",
+        "ortaginToplamSermayesi": "200,000"
+      }]
+    },
+    "temsilciBilgileri": {
+      "temsilciListesi": [{
+        "tcNo": "98700078123",
+        "gorevi": "Müdür",
+        "ortakAdi": "Ali Orhan",
+        "baslangicTarihi": "09.02.2013",
+        "bitisTarihi": "09.02.2043",
+        "aktifPasif": "Aktif"
+      }]
+    }
+  }
+}

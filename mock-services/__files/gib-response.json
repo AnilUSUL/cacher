@@ -1,0 +1,11 @@
+{
+  "serviceCode": "GIB",
+  "mock": true,
+  "success": true,
+  "request": {{{request.body}}},
+  "result": {
+    "name": "Örnek Test Şirketi",
+    "status": "ACTIVE"
+
+  }
+}

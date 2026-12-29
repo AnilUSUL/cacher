@@ -1,0 +1,9 @@
+.gradle/
+.gradle-user-home/
+build/
+.idea/
+*.iml
+.env
+.DS_Store
+frontend/node_modules/
+frontend/dist/

@@ -1,0 +1,77 @@
+@startuml
+title Cacher — Ekran ve işlem yetkilendirmesi
+skinparam backgroundColor #FFFFFF
+skinparam activity {
+  BackgroundColor #ECFAF9
+  BorderColor #187D87
+  DiamondBackgroundColor #FFF4D9
+  DiamondBorderColor #92712D
+  FontColor #16364A
+}
+|Frontend|
+start
+:Backend'den doğrulanmış izinler alınır;
+if (read var mı?) then (Evet)
+  :Okuma/Güncelleme, AI Sohbet ve
+tanım ekranlarını erişime açar;
+else (Hayır)
+  :Erişilebilir sayfa bulunmadığını gösterir;
+  stop
+endif
+if (update de var mı?) then (Evet)
+  :Düzenleme ve onaya göndermeyi açar;
+  :Onaylar menüsünü gösterir;
+  note right
+    Salt maker kendi taleplerini görür.
+    approve/reject yetkisi olan kullanıcı
+    gönderilmiş talepleri inceleyebilir.
+    Kendi talebine karar veremez.
+  end note
+else (Hayır)
+  :Salt okunur kullanım sunar;
+  :Onaylar menüsünü gizler;
+endif
+|Kullanıcı|
+:Kullanılabilir bir işlem seçer;
+|Frontend|
+:İsteği Authorization: Bearer RPT ile gönderir;
+|Backend|
+:JWT'yi her istekte doğrular;
+if (Token geçerli mi?) then (Evet)
+else (Hayır)
+  :401 döner;
+  stop
+endif
+:İşlem izinlerini kontrol eder;
+note right
+  Görüntüleme: read
+  Onaya gönderme: read + update
+  Onaylama: read + update + approve
+  Reddetme: read + update + reject
+end note
+if (Gerekli izinler var mı?) then (Evet)
+else (Hayır)
+  :403 döner;
+  stop
+endif
+:Sahiplik, sürüm, geçerlilik ve
+ilişkili kayıt kurallarını kontrol eder;
+if (İş kuralları uygun mu?) then (Evet)
+else (Hayır)
+  :Açıklayıcı hata döner;
+  stop
+endif
+switch (İşlem türü)
+case (Görüntüleme)
+  :Veriyi okur;
+case (Onaya gönderme)
+  :Bekleyen talep oluşturur;
+case (Onaylama)
+  :Değişikliği veritabanına uygular;
+case (Reddetme)
+  :Talebi reddeder, asıl kaydı değiştirmez;
+endswitch
+|Frontend|
+:Sonucu kullanıcıya gösterir;
+stop
+@enduml

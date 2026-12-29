@@ -1,0 +1,41 @@
+{
+  "name": "MERSIS sorgulama",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/mersis/query",
+    "bodyPatterns": [
+      {
+        "matchesJsonSchema": {
+          "type": "object",
+          "required": [
+            "kullaniciAdi",
+            "kullaniciAdiSoyadi",
+            "detayReferansNo"
+          ],
+          "properties": {
+            "kullaniciAdi": {
+              "type": "string"
+            },
+            "kullaniciAdiSoyadi": {
+              "type": "string"
+            },
+            "detayReferansNo": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "bodyFileName": "mersis-response.json"
+  }
+}

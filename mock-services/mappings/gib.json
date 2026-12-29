@@ -1,0 +1,23 @@
+{
+  "name": "GIB sorgulama",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/gib/query",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "bodyFileName": "gib-response.json"
+  }
+}

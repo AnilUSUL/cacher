@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1870" viewBox="0 0 1240 1870">
+<rect width="100%" height="100%" fill="white"/>
+<text x="620.0" y="32.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#16364A">1 · Giriş ve RPT ile erişimin hazırlanması</text>
+<text x="620.0" y="62.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#557283">UML Aktivite Diyagramı · Mevcut uygulama</text>
+<rect x="20.0" y="86" width="300.0" height="1764" rx="0" fill="#F6FAFC" stroke="#D6E2E8" stroke-width="1"/>
+<rect x="20.0" y="86" width="300.0" height="52" rx="0" fill="#E5F3F5" stroke="#D6E2E8" stroke-width="1"/>
+<text x="170.0" y="112.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#16364A">Kullanıcı</text>
+<rect x="320.0" y="86" width="300.0" height="1764" rx="0" fill="#FFFFFF" stroke="#D6E2E8" stroke-width="1"/>
+<rect x="320.0" y="86" width="300.0" height="52" rx="0" fill="#E5F3F5" stroke="#D6E2E8" stroke-width="1"/>
+<text x="470.0" y="112.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#16364A">Frontend · cacher-web</text>
+<rect x="620.0" y="86" width="300.0" height="1764" rx="0" fill="#F6FAFC" stroke="#D6E2E8" stroke-width="1"/>
+<rect x="620.0" y="86" width="300.0" height="52" rx="0" fill="#E5F3F5" stroke="#D6E2E8" stroke-width="1"/>
+<text x="770.0" y="112.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#16364A">Keycloak</text>
+<rect x="920.0" y="86" width="300.0" height="1764" rx="0" fill="#FFFFFF" stroke="#D6E2E8" stroke-width="1"/>
+<rect x="920.0" y="86" width="300.0" height="52" rx="0" fill="#E5F3F5" stroke="#D6E2E8" stroke-width="1"/>
+<text x="1070.0" y="112.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#16364A">Backend · cacher-api</text>
+<circle cx="170" cy="166" r="9" fill="#16364A" stroke="#16364A" stroke-width="2"/>
+<polyline points="170,175 170,197" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="170,197 165.9223954694043,187.8691105968769 174.0776045305957,187.8691105968769" fill="#557283"/>
+<rect x="48.0" y="197.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="170" y="230.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Giriş Yap’a basar</text>
+<polyline points="292,230 348,230" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="348,230 338.8691105968769,234.0776045305957 338.8691105968769,225.9223954694043" fill="#557283"/>
+<rect x="348.0" y="197.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="470" y="218.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Authorization Code +</text>
+<text x="470" y="241.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">PKCE S256 yönlendirmesi</text>
+<polyline points="592,230 648,230" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="648,230 638.8691105968769,234.0776045305957 638.8691105968769,225.9223954694043" fill="#557283"/>
+<rect x="648.0" y="197.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="230.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Giriş ekranını gösterir</text>
+<polyline points="770,263 770,295 170,295 170,337" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="170,337 165.9223954694043,327.8691105968769 174.0776045305957,327.8691105968769" fill="#557283"/>
+<rect x="48.0" y="337.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="170" y="358.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Kullanıcı adı ve parolasını</text>
+<text x="170" y="381.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Keycloak ekranına girer</text>
+<polyline points="292,370 648,370" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="648,370 638.8691105968769,374.0776045305957 638.8691105968769,365.9223954694043" fill="#557283"/>
+<rect x="648.0" y="337.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="370.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Kimlik bilgilerini doğrular</text>
+<polyline points="770,403 770,441" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="770,441 765.9223954694043,431.8691105968769 774.0776045305957,431.8691105968769" fill="#557283"/>
+<polygon points="770,441 839,480 770,519 701,480" fill="#FFF4D9" stroke="#92712D" stroke-width="2"/>
+<text x="770" y="480.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="400" fill="#16364A">Başarılı mı?</text>
+<polyline points="770,519 770,567" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="770,567 765.9223954694043,557.8691105968769 774.0776045305957,557.8691105968769" fill="#557283"/>
+<text x="800" y="542.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#16364A">[Hayır]</text>
+<rect x="648.0" y="567.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="600.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Giriş hatasını gösterir</text>
+<polyline points="770,633 770,657" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="770,657 765.9223954694043,647.8691105968769 774.0776045305957,647.8691105968769" fill="#557283"/>
+<circle cx="770" cy="670" r="13" fill="white" stroke="#16364A" stroke-width="2"/>
+<circle cx="770" cy="670" r="8" fill="#16364A" stroke="#16364A" stroke-width="2"/>
+<polyline points="839,480 906,480 906,740 892,740" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="892,740 901.1308894031231,735.9223954694043 901.1308894031231,744.0776045305957" fill="#557283"/>
+<text x="870" y="455.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#16364A">[Evet]</text>
+<rect x="648.0" y="707.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="740.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Authorization code döner</text>
+<polyline points="648,740 592,740" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="592,740 601.1308894031231,735.9223954694043 601.1308894031231,744.0776045305957" fill="#557283"/>
+<rect x="348.0" y="707.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="470" y="729.12" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">Kodu ve PKCE doğrulayıcısını</text>
+<text x="470" y="750.88" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">token endpoint’ine gönderir</text>
+<polyline points="470,773 470,812 648,812" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="648,812 638.8691105968769,816.0776045305957 638.8691105968769,807.9223954694043" fill="#557283"/>
+<rect x="648.0" y="812.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="833.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Access, refresh ve</text>
+<text x="770" y="856.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">ID token üretir</text>
+<polyline points="648,845 470,845 470,917" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="470,917 465.9223954694043,907.8691105968769 474.0776045305957,907.8691105968769" fill="#557283"/>
+<rect x="348.0" y="917.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="470" y="938.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Access token ile RPT ister</text>
+<text x="470" y="961.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">audience: cacher-api</text>
+<polyline points="592,950 648,950" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="648,950 638.8691105968769,954.0776045305957 638.8691105968769,945.9223954694043" fill="#557283"/>
+<rect x="648.0" y="917.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="938.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Policy ve permission</text>
+<text x="770" y="961.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">kurallarını değerlendirir</text>
+<polyline points="770,983 770,1017" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="770,1017 765.9223954694043,1007.8691105968769 774.0776045305957,1007.8691105968769" fill="#557283"/>
+<rect x="648.0" y="1017.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="770" y="1050.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">İzinleri içeren RPT döner</text>
+<polyline points="648,1050 592,1050" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="592,1050 601.1308894031231,1045.9223954694044 601.1308894031231,1054.0776045305956" fill="#557283"/>
+<rect x="348.0" y="1017.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="470" y="1038.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">RPT ile /session ve</text>
+<text x="470" y="1061.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">/permissions çağırır</text>
+<polyline points="470,1083 470,1130 1070,1130 1070,1167" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1070,1167 1065.9223954694044,1157.869110596877 1074.0776045305956,1157.869110596877" fill="#557283"/>
+<rect x="948.0" y="1167.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="1070" y="1189.12" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">JWT imza, issuer, audience</text>
+<text x="1070" y="1210.88" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">ve süresini doğrular</text>
+<polyline points="1070,1233 1070,1271" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1070,1271 1065.9223954694044,1261.869110596877 1074.0776045305956,1261.869110596877" fill="#557283"/>
+<polygon points="1070,1271 1139,1310 1070,1349 1001,1310" fill="#FFF4D9" stroke="#92712D" stroke-width="2"/>
+<text x="1070" y="1310.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="400" fill="#16364A">Geçerli mi?</text>
+<polyline points="1070,1349 1070,1397" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1070,1397 1065.9223954694044,1387.869110596877 1074.0776045305956,1387.869110596877" fill="#557283"/>
+<text x="1100" y="1373.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#16364A">[Hayır]</text>
+<rect x="948.0" y="1397.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="1070" y="1430.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">401 döner</text>
+<polyline points="1070,1463 1070,1487" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1070,1487 1065.9223954694044,1477.869110596877 1074.0776045305956,1477.869110596877" fill="#557283"/>
+<circle cx="1070" cy="1500" r="13" fill="white" stroke="#16364A" stroke-width="2"/>
+<circle cx="1070" cy="1500" r="8" fill="#16364A" stroke="#16364A" stroke-width="2"/>
+<polyline points="1139,1310 1205,1310 1205,1590 1192,1590" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1192,1590 1201.130889403123,1585.9223954694044 1201.130889403123,1594.0776045305956" fill="#557283"/>
+<text x="1170" y="1285.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#16364A">[Evet]</text>
+<rect x="948.0" y="1557.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="1070" y="1579.12" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">RPT izinlerini Spring Security</text>
+<text x="1070" y="1600.88" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#16364A">authority’lerine dönüştürür</text>
+<polyline points="1070,1623 1070,1667" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="1070,1667 1065.9223954694044,1657.869110596877 1074.0776045305956,1657.869110596877" fill="#557283"/>
+<rect x="948.0" y="1667.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="1070" y="1688.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Kullanıcı bilgisini ve</text>
+<text x="1070" y="1711.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">etkin izinleri döner</text>
+<polyline points="948,1700 592,1700" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="592,1700 601.1308894031231,1695.9223954694044 601.1308894031231,1704.0776045305956" fill="#557283"/>
+<rect x="348.0" y="1667.0" width="244" height="66" rx="15" fill="#ECFAF9" stroke="#187D87" stroke-width="2"/>
+<text x="470" y="1688.48" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">Menü ve işlem kontrollerini</text>
+<text x="470" y="1711.52" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="18" font-weight="400" fill="#16364A">izinlere göre hazırlar</text>
+<polyline points="470,1733 470,1787" fill="none" stroke="#557283" stroke-width="2"/>
+<polygon points="470,1787 465.9223954694043,1777.869110596877 474.0776045305957,1777.869110596877" fill="#557283"/>
+<circle cx="470" cy="1800" r="13" fill="white" stroke="#16364A" stroke-width="2"/>
+<circle cx="470" cy="1800" r="8" fill="#16364A" stroke="#16364A" stroke-width="2"/>
+<text x="620" y="1835.0" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#557283">Giriş kullanıcı etkileşimiyle gösterilmiştir; aktif SSO oturumu varsa giriş ekranı atlanabilir.</text>
+</svg>

@@ -1,0 +1,6 @@
+*
+!mappings/
+!mappings/**
+!__files/
+!__files/**
+!Dockerfile

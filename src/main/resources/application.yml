@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: cacher
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Agent API: Keycloak JWT imzası, issuer, audience ve süre doğrulanır.
+          issuer-uri: ${CACHER_KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/cacher}
+          audiences:
+            - ${CACHER_KEYCLOAK_AUDIENCE:cacher-api}
+  datasource:
+    url: "jdbc:sqlserver://localhost:1433;databaseName=cacher;encrypt=true;trustServerCertificate=true"
+    username: sa
+    password: "Cacher123!"
+    hikari:
+      connection-timeout: 5000
+      maximum-pool-size: 20
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+cacher:
+  cleanup:
+    enabled: false
+    initial-delay: 1m
+    fixed-delay: 30d
+    batch-size: 500
+    max-batches-per-usage: 20
+  http:
+    connect-timeout: 5s
+    request-timeout: 20s
+  agent:
+    conversation:
+      ttl: ${CACHER_AGENT_CONVERSATION_TTL:8h}
+      processing-timeout: ${CACHER_AGENT_CONVERSATION_PROCESSING_TIMEOUT:15m}
+    enabled: ${CACHER_AGENT_ENABLED:true}
+    api-key: ${OPENROUTER_API_KEY:}
+    model: ${CACHER_AGENT_MODEL:z-ai/glm-5.3-flash}
