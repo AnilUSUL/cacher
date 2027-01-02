@@ -1,8 +1,7 @@
 # GIB ve MERSIS test verisi oluşturma
 
 MSSQL, backend uygulaması ve mock servisler çalışırken proje kökünde ilgili komutu çalıştırın.
-Client, servis ve geçerli `service_usage` tanımları önceden bulunmalı; yerel test için servis URL'leri mock servislere yönelmelidir.
-Cache verisi üretilecek her `service_usage` için ilişkili `cache_definition` altında hem `request_key_pattern` hem `response_key_pattern` tanımlanmalıdır. Biri eksikse çağrılar dış servise gider ve yalnızca request log oluşur; cache doğrulaması başarılı olmaz. Pattern alanları üretilen request ve mock response ile uyumlu olmalıdır. [Pattern tanımları](cache-patterns.md).
+Seçilen servis için geçerli bir `service_usage` (Bayatlama) tanımı bulunan client’lar kullanılır. Script tanımı olmayan client’ları listeler ve atlar. Yerel testte servis URL’leri mock servislere yönelmelidir. [Pattern tanımları](cache-patterns.md).
 
 ## GIB
 
@@ -16,12 +15,12 @@ Cache verisi üretilecek her `service_usage` için ilişkili `cache_definition` 
 ./gradlew seedTestData -PtestService=MERSIS
 ```
 
-Her komut, seçilen servis için tüm kayıtlı client'ları kullanarak 100 farklı request gövdesiyle toplam 2.000 çağrı yapar. `request_log` ve `response_cache` kayıtlarını uygulama oluşturur. Cache key, ilgili client/servisin `request_key_pattern` tanımlarındaki alanların request değerleri arasına `|` konularak üretilir. Tam request gövdesinin hash'i kullanılmaz.
+Her komut, seçilen servise tanımlı client’ları kullanarak 100 farklı request gövdesiyle toplam 2.000 çağrı yapar. `request_log` ve `response_cache` kayıtlarını uygulama oluşturur. Cache key, ilgili client/servisin `request_key_pattern` tanımlarındaki alanların request değerleri arasına `|` konularak üretilir. Tam request gövdesinin hash'i kullanılmaz.
 
 Örneğin GIB için `kimlikTipi + kimlikNo` ve `pattern_order=1` tanımı, `6|12300098706` anahtarını üretir. MERSIS için `kullaniciAdi + detayReferansNo` tanımı `Ali|202603041234` anahtarını üretir. `pattern_order=0` alanları isimlerine göre sıralar; birden fazla pattern varsa backend ile aynı sabit sıralama uygulanır.
 
-Script ve backend aynı anahtar üretim kodunu kullanır. Script, çağrıları göndermeden önce her client için geçerli tek kullanım tanımını, pozitif cache süresini, request/response pattern varlığını ve tüm üretilen gövdelerin request pattern ile uyumunu kontrol eder. Eksik veya uyumsuz tanım varsa çağrılara başlamadan durur; tanımları kendisi değiştirmez. Bu kontrol cache verisi üretme amacına yöneliktir; normal proxy çağrılarının eksik request alanında cache kullanmadan dış servise gitme davranışı değişmez.
+Script ve backend aynı cache anahtarı üretim kodunu kullanır. İstek veya yanıt şablonu eksikse, üretilen request şablonla uyuşmuyorsa ya da başarılı yanıtın değerleri kabul koşullarını karşılamıyorsa yalnızca `request_log` oluşur. Bu çağrılar özette `LOG_ONLY` olarak sayılır ve sonuç CSV’sinde `responseCacheId` boş kalır. HTTP hatası, eksik request log veya beklenen bir cache kaydının oluşmaması komutu başarısız kılar. Script şablonları değiştirmez.
 
-Her çağrıdan sonra veritabanındaki `cache_key`, servis ve `response_content` doğrulanır. Aynı servis ve aynı pattern anahtarını üreten farklı gövdeler veya client'lar aynı cache ID'sini paylaşabilir. Farklı anahtarların farklı ID'lere bağlandığı kontrol edilir. Pattern dışında kalan request alanları anahtarı etkilemez. Response kurallarını karşılamayan yanıtlar cache üretmediğinden script doğrulaması başarısız olur.
+Cache kaydı oluşan çağrılarda `cache_key`, `service_usage_id`, servis ve `response_content` doğrulanır. Aynı kullanım ve anahtar aynı cache ID’sine bağlanır. Farklı client’lar aynı anahtarı üretseler de ayrı cache ID’leri kullanır. Şablon dışında kalan request alanları anahtarı etkilemez.
 
-Mevcut kayıtlar script tarafından silinmez; geçerli cache kayıtları yeniden kullanılır. Beklenen cache sayısı tam gövde sayısına değil, tüm client'lar için hesaplanan farklı anahtar sayısına bağlıdır ve çağrılardan önce yazdırılır. Boş cache, başarılı çağrılar, yeterli cache süresi ve 100 gövdeyi ayıran aynı pattern kurallarının tüm istemcilerde tanımlı olmasıyla servis başına 2.000 request log ve 100 cache kaydı beklenir. Çalışma sırasında pattern tanımlarını değiştirmeyin; süreleri koşuyu tamamlayacak uzunlukta tutun. Backend güncel kodla yeniden başlatılmış olmalıdır.
+Mevcut kayıtlar script tarafından silinmez; geçerli cache kayıtları yeniden kullanılır. Çağrılardan önce cache için uygun `(service_usage_id, cache_key)` çiftlerinin sayısı, çağrılardan sonra doğrulanan cache ID sayısı yazdırılır. Boş cache, başarılı çağrılar, yeterli cache süresi ve 100 gövdeyi ayıran aynı pattern kurallarının tüm istemcilerde tanımlı olmasıyla servis başına 2.000 request log ve client sayısı × 100 cache kaydı beklenir; üç client için 300 cache kaydı oluşur. Çalışma sırasında pattern tanımlarını değiştirmeyin; süreleri koşuyu tamamlayacak uzunlukta tutun. Backend güncel kodla yeniden başlatılmış olmalıdır.

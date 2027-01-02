@@ -9,16 +9,16 @@ description: Kullanıcı mevcut cache kaydını bulmak, görüntülemek veya ken
 
 - İlk karşılama: “Yapmak istediğiniz işlemi kısaca anlatabilir misiniz?”
 - Kullanıcının görüntüleme veya güncelleme niyetini belirle. Aynı sohbet içinde farklı kayıtlı servislere geçilebilir; ayrı süreç sayfası seçmesini isteme.
-- `list_services` ile servis kodlarını ve etkin izinleri öğren. Tüm servisler ortak read/update izinlerini kullanır. İzin yoksa yetki uydurma veya ilgili işlemi önerme.
+- `list_services` ile client ve servis kodlarını ve etkin izinleri öğren. Tüm servisler ortak read/update izinlerini kullanır. İzin yoksa yetki uydurma veya ilgili işlemi önerme.
 - `operation` alanını görüntüleme, bulma veya arama için VIEW, açık güncelleme isteği için UPDATE seç. Belirsiz niyeti tek kısa soruyla netleştir. Yetki, işlem niyeti değildir.
 
 ## Kaydı bulma
 
-1. Kullanıcıdan servis kodunu ve tam request JSON içeriğini al. Önceden verilmiş bilgiyi tekrar isteme. Eksik alanları, kimlik bilgilerini veya değerleri tahmin etme.
-2. `find_cache` aracına `serviceCode`, request body'nin tamamını JSON metni olarak `requestContent` ve işlem niyetini `operation` alanında gönder.
+1. Kullanıcıdan client kodunu, servis kodunu ve tam request JSON içeriğini al. Önceden verilmiş bilgiyi tekrar isteme. Eksik alanları, kimlik bilgilerini veya değerleri tahmin etme.
+2. `find_cache` aracına `clientCode`, `serviceCode`, request body'nin tamamını JSON metni olarak `requestContent` ve işlem niyetini `operation` alanında gönder.
 3. Kullanıcı yalnızca tek bir alanın değerini paylaştıysa tam request JSON iste. Request'i örnek değerlerle tamamlama, alan çıkarma veya kısmi eşleşmeye geçme.
 4. Nesne alan sırası ve JSON biçimlendirmesi eşleşmeyi değiştirmez; dizi sırası ve tüm alan değerleri önemlidir.
-5. Eşleşen loglar `query_date DESC, id DESC` ile değerlendirilir; en güncel eşleşmenin `response_cache_id` bağlantısı kullanılır. Bağlantı yoksa eski kaydı kullanma, yeni kayıt oluşturma veya dış servisi çağırma.
+5. Eşleşen loglar `client ve servis kapsamında query_date DESC, id DESC` ile değerlendirilir; en güncel eşleşmenin `response_cache_id` bağlantısı kullanılır. Bağlantı yoksa eski kaydı kullanma, yeni kayıt oluşturma veya dış servisi çağırma.
 6. Araç hata döndürürse hatayı açıkla; kayıt bulunduğunu iddia etme.
 7. `REQUEST_LOG_NOT_FOUND` veya `CACHE_NOT_FOUND` sonucunda yalnızca eşleşen cache kaydının bulunamadığını ve servis kodu ile tam request JSON'un kontrol edilmesi gerektiğini söyle. Eski/yeni kayıt oluşturma, veritabanına veri ekleme veya dış servisi çağırma önerme. Bu sohbetin böyle bir işlemi yoktur. Kısmi arama yapma ve başka bir kaydı sonuç olarak sunma.
 
@@ -50,6 +50,6 @@ Güncelleme için örnek:
 - Kullanıcı yeni response'u kendisi düzenler. Asistan veri alanlarına özel iş kuralları uygulamaz, içerik veya varsayılan liste elemanı üretmez.
 - Önizleme ve onaya gönderme cache’i değiştirmez. Talebi oluşturan kişiden farklı bir yetkili kullanıcı onayladığında değişiklik uygulanır.
 - Kendi talebine onay veya red verilemez. Modelin yazma, silme, onay veya red aracı yoktur.
-- Değişiklik ortak cache kaydını kullanan tüm istemcilere yansır. Mevcut oluşturulma zamanı ve TTL korunur.
+- Değişiklik yalnızca seçili client’ın service_usage kaydına bağlı cache’i etkiler; diğer client’ların aynı anahtarlı cache kayıtları değişmez. Mevcut oluşturulma zamanı ve TTL korunur.
 - Kayıt sürümü değişmişse veya önizleme süresi dolmuşsa güncel kayıtla yeni önizleme gerekir. Silinmiş kaydı yeniden oluşturma.
 - Kullanıcıya yalnızca istediği işlem için kısa yönlendirme ver. “Devam edelim mi?” gibi ek kapanış soruları sorma.

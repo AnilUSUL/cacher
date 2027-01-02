@@ -14,7 +14,7 @@ cacher:
 
 İlk çalışma uygulama açıldıktan bir dakika sonradır. Sonraki çalışma, önceki çalışma tamamlandıktan 30 gün sonra başlar. İşi kapatmak için `enabled: false` kullanın.
 
-Geçerlilik sonu `response_cache.created_at + service_usage.retention_interval_duration` şeklinde, UTC ve saniye cinsinden hesaplanır. Buradaki kullanım tanımı ortak yanıtı son yazan kullanımın `response_cache.service_usage_id` bağlantısıdır. Son kullanma zamanı çalışmanın başlangıcına eşit veya daha eski olan kayıtlar silinir. Süresi geçmiş yanıtlar, scheduler henüz silmemiş olsa da istek sırasında cache’ten dönülmez.
+Geçerlilik sonu `response_cache.created_at + service_usage.retention_interval_duration` şeklinde, UTC ve saniye cinsinden hesaplanır. Buradaki kullanım tanımı kaydın kendi client/servis çiftine ait `response_cache.service_usage_id` bağlantısıdır. Başka client’ın süresi bu kaydı etkilemez. Son kullanma zamanı çalışmanın başlangıcına eşit veya daha eski olan kayıtlar silinir. Süresi geçmiş yanıtlar, scheduler henüz silmemiş olsa da istek sırasında cache’ten dönülmez.
 
 - Pozitif TTL için yalnızca süresi dolan kayıtlar temizlenir.
 - TTL null, sıfır veya negatifse cache yeniden kullanımı zaten kapalıdır; bu kullanıma ait kayıtlar temizlenir.

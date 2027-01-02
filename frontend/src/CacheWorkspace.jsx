@@ -39,12 +39,14 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
   const [messages, setMessages] = useState([greeting]);
   const [message, setMessage] = useState('');
   const [lookupService, setLookupService] = useState('');
+  const [lookupClient, setLookupClient] = useState('');
   const [lookupContent, setLookupContent] = useState('');
   const [records, setRecords] = useState([]);
   const [selected, setSelected] = useState(null);
   const [recordActions, setRecordActions] = useState({});
   const [selectedAction, setSelectedAction] = useState('VIEW');
-  const allowedRecord = record => scopeAccess.read && Number.isSafeInteger(record?.id) && record.id > 0 && typeof record?.serviceCode === 'string' && !!record.serviceCode.trim();
+  const allowedRecord = record => scopeAccess.read && Number.isSafeInteger(record?.id) && record.id > 0 && typeof record?.serviceCode === 'string' && !!record.serviceCode.trim() && typeof record?.clientCode === 'string' && !!record.clientCode.trim() && Number.isSafeInteger(record?.serviceUsageId) && record.serviceUsageId > 0;
+  const sameScope = (a, b) => a?.clientCode === b?.clientCode && a?.serviceCode === b?.serviceCode && a?.serviceUsageId === b?.serviceUsageId;
   const canEditRecord = record => scopeAccess.update && !record.expired && recordActions[record.id] === 'UPDATE';
   const access = { ...scopeAccess, update: domain === 'OPERATIONS' ? !!selected && selectedAction === 'UPDATE' && scopeAccess.update : scopeAccess.update };
   const showUpdateSteps = searchMode === 'direct' ? scopeAccess.update : access.update;
@@ -98,16 +100,16 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
   function clearEditor() {
     setPending(null); setSelected(null); setReplacement(''); setReason(''); setSubmissionUncertain(false); setStaleRecord(false); setStep('search');
   }
-  function searchCache(serviceCode, requestContent) {
+  function searchCache(clientCode, serviceCode, requestContent) {
     run(async () => {
       try { if (JSON.parse(requestContent) === null) throw new Error(); }
       catch { throw new Error('Request body alanına geçerli, null olmayan bir JSON girin.'); }
       if (!scopeAccess.read) throw new Error('Bu servisi görüntüleme yetkiniz bulunmuyor.');
       clearEditor(); setRecords([]); setRecordActions({});
-      const record = await api('/cache/search', 'POST', { serviceCode, requestContent });
+      const record = await api('/cache/search', 'POST', { clientCode, serviceCode, requestContent });
       if (!mounted.current) return;
       if (!record || !Number.isSafeInteger(record.id) || record.id <= 0 || !Number.isSafeInteger(record.version)
-          || typeof record.content !== 'string' || record.serviceCode !== serviceCode || !allowedRecord(record)) {
+          || typeof record.content !== 'string' || record.clientCode !== clientCode || record.serviceCode !== serviceCode || !allowedRecord(record)) {
         throw new Error('Arama sonucu doğrulanamadı. Lütfen yeniden sorgulayın.');
       }
       const action = scopeAccess.update ? 'UPDATE' : 'VIEW';
@@ -127,7 +129,7 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
     }
     const record = await api(`/cache/${id}`);
     if (!mounted.current) return;
-    if (!allowedRecord(record) || record.id !== id || !Number.isSafeInteger(record.version) || typeof record.content !== 'string') throw new Error('Kayıt yanıtı doğrulanamadı.');
+    if (!allowedRecord(record) || record.id !== id || !sameScope(record, records.find(item => item.id === id)) || !Number.isSafeInteger(record.version) || typeof record.content !== 'string') throw new Error('Kayıt yanıtı doğrulanamadı.');
     const canEdit = nextAction === 'UPDATE' && scopeAccess.update && !record.expired;
     setSelectedAction(canEdit ? 'UPDATE' : 'VIEW');
     setPending(null); setSelected(record); setReplacement(pretty(record.content)); setReason(''); setStaleRecord(false); setStep('edit');
@@ -208,7 +210,7 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
   async function loadLatestRecord() {
     const latest = await api(`/cache/${selected.id}`);
     if (!mounted.current) return;
-    if (!allowedRecord(latest)) throw new Error('Bu kayıt seçili çalışma alanına ait değil.');
+    if (!allowedRecord(latest) || !sameScope(latest, selected)) throw new Error('Bu kayıt seçili client ve servis kullanımına ait değil. Yeniden sorgulayın.');
     setSelected(latest); setStaleRecord(false); setPending(null); setStep('edit');
     setRecords(items => items.map(item => item.id === latest.id ? latest : item));
     if (latest.expired) { notify('error', 'Cache süresi dolmuş', 'Bu kayıt yalnızca görüntülenebilir. Taslağınız ve gerekçeniz korunuyor.'); return; }
@@ -266,7 +268,7 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
       if (!mounted.current) return;
       if (searchMode === 'direct') {
         clearEditor();
-        setLookupService(''); setLookupContent('');
+        setLookupClient(''); setLookupService(''); setLookupContent('');
         setRecords([]); setRecordActions({}); setSelectedAction('VIEW');
       } else {
         setSubmissionUncertain(false); setPending(null); setStep('edit');
@@ -325,11 +327,11 @@ function Workspace({ session, api, domain, permissions, scopeAccess, visible, pa
       <div key={step} className="flow-page" data-direction={transitionDirection} ref={stepPage} tabIndex={-1} role="region" aria-label={step === 'search' ? 'Arama' : step === 'edit' ? (access.update ? 'Kaydı düzenle' : 'Görüntüleme') : 'Karşılaştır ve gönder'}>
         {step === 'search' && <>
         {searchMode === 'direct' ? <CacheLookup api={api} permissions={permissions} disabled={disabled} onSearch={searchCache}
-          serviceCode={lookupService} onServiceCode={setLookupService} requestContent={lookupContent} onRequestContent={setLookupContent} />
+          clientCode={lookupClient} onClientCode={setLookupClient} serviceCode={lookupService} onServiceCode={setLookupService} requestContent={lookupContent} onRequestContent={setLookupContent} />
           : <ChatPanel processOptions={processOptions} canUpdate={access.update} canEditRecord={canEditRecord} {...{ messages, records, message, setMessage, disabled, waitingForReply }} onSend={send} onChooseProcess={sendMessage} onSelect={id => run(() => select(id))} conversationInvalid={conversationInvalid} />}
         </>}
         {step === 'edit' && <>
-        <CacheEditor expired={selected?.expired === true} canUpdate={access.update} {...{ selected, replacement, reason }} refreshRequired={staleRecord} disabled={disabled || staleRecord} onPreview={preview} onReplacement={value => { setReplacement(value); setPending(null); setNotice(current => current?.type === 'error' ? null : current); }} onReason={value => { setReason(value); setPending(null); setNotice(current => current?.type === 'error' ? null : current); }} />
+        <CacheEditor expired={selected?.expired === true} canUpdate={access.update} canUpdatePermission={scopeAccess.update} {...{ selected, replacement, reason }} refreshRequired={staleRecord} disabled={disabled || staleRecord} onPreview={preview} onReplacement={value => { setReplacement(value); setPending(null); setNotice(current => current?.type === 'error' ? null : current); }} onReason={value => { setReason(value); setPending(null); setNotice(current => current?.type === 'error' ? null : current); }} />
         </>}
       {step === 'preview' && access.update && pending && <ChangePreview uncertain={submissionUncertain} canUpdate={access.update} {...{ pending, disabled }} onConfirm={confirm} />}
       </div>

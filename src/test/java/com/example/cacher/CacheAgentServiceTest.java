@@ -16,11 +16,11 @@ class CacheAgentServiceTest {
     @org.junit.jupiter.api.BeforeEach void authenticate() { TestAgentAuthentication.all("editor"); }
     @org.junit.jupiter.api.AfterEach void clearAuthentication() { TestAgentAuthentication.clear(); }
     @Test void findsCacheWithToolsWithoutSendingResponseContentToModel() {
-        var view=new CacheEditorService.CacheView(1,2,"GIB","SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false);
-        when(editor.find("GIB","{\"vkn\":\"1000000015\",\"year\":2026}")).thenReturn(view);
+        var view=new CacheEditorService.CacheView(1,2,"GIB","SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false,"ERP",11L);
+        when(editor.find("ERP","GIB","{\"vkn\":\"1000000015\",\"year\":2026}")).thenReturn(view);
         var response=mapper.createObjectNode();
         response.putArray("output").addObject().put("type","function_call").put("name","find_cache")
-            .put("call_id","c1").put("arguments",mapper.createObjectNode().put("serviceCode","GIB").put("requestContent","{\"vkn\":\"1000000015\",\"year\":2026}").toString());
+            .put("call_id","c1").put("arguments",mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent","{\"vkn\":\"1000000015\",\"year\":2026}").toString());
         when(model.respond(any(),any())).thenReturn(response,
             mapper.readTree("{\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Kayıt bulundu.\"}]}]}"));
         var history=mapper.createArrayNode();
@@ -35,10 +35,10 @@ class CacheAgentServiceTest {
     }
     @Test void cacheLookupReturnsTheSameContractForAllServices() {
         for (String service : java.util.List.of("GIB", "MERSIS")) {
-            var view=new CacheEditorService.CacheView(7,2,service,"SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false);
-            when(editor.find(anyString(),anyString())).thenReturn(view);
+            var view=new CacheEditorService.CacheView(7,2,service,"SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false,"ERP",11L);
+            when(editor.find(anyString(),anyString(),anyString())).thenReturn(view);
             var args=mapper.createObjectNode()
-                .put("serviceCode",service).put("requestContent","{}");
+                .put("clientCode","ERP").put("serviceCode",service).put("requestContent","{}");
             var response=mapper.createObjectNode();
             response.putArray("output").addObject().put("type","function_call").put("name","find_cache")
                 .put("call_id","draft1").put("arguments",args.toString());
@@ -62,7 +62,7 @@ class CacheAgentServiceTest {
                 assertThat(tools.get(1).path("parameters").path("required"))
                     .extracting(field -> field.asText()).contains("serviceCode", "requestContent");
                 assertThat(tools.get(1).path("parameters").path("properties").propertyNames()).containsExactlyInAnyOrderElementsOf(
-                    domain == ConversationDomain.OPERATIONS ? java.util.List.of("serviceCode", "requestContent", "operation") : java.util.List.of("serviceCode", "requestContent"));
+                    domain == ConversationDomain.OPERATIONS ? java.util.List.of("clientCode", "serviceCode", "requestContent", "operation") : java.util.List.of("clientCode", "serviceCode", "requestContent"));
                 return count.getAndIncrement()==0 ? mapper.readTree("""
                     {"output":[{"type":"function_call","name":"list_services","call_id":"list","arguments":"{}"}]}
                     """) : mapper.readTree("{\"output\":[]}");
@@ -75,10 +75,10 @@ class CacheAgentServiceTest {
     @Test void readOnlyUserReceivesRecordWithoutUpdatePermission() {
         TestAgentAuthentication.permissions("editor",
                 com.example.cacher.agent.security.AgentPermission.CACHE_READ);
-        var view=new CacheEditorService.CacheView(7,2,"GIB","SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false);
+        var view=new CacheEditorService.CacheView(7,2,"GIB","SECRET_RESPONSE","application/json",java.time.Instant.now(),60L,false,"ERP",11L);
         String request="{\"kimlikNo\":\"10000000001\",\"kimlikTipi\":6}";
-        when(editor.find("GIB",request)).thenReturn(view);
-        var args=mapper.createObjectNode().put("serviceCode","GIB").put("requestContent",request);
+        when(editor.find("ERP","GIB",request)).thenReturn(view);
+        var args=mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent",request);
         var response=mapper.createObjectNode();
         response.putArray("output").addObject().put("type","function_call").put("name","find_cache")
                 .put("call_id","readonly").put("arguments",args.toString());
@@ -92,17 +92,17 @@ class CacheAgentServiceTest {
     }
 
     @Test void unifiedConversationCanReadGibAndUpdateMersisInTheSameTurn() {
-        var gib = new CacheEditorService.CacheView(7,2,"GIB","PRIVATE_GIB","application/json",java.time.Instant.now(),60L,false);
-        var mersis = new CacheEditorService.CacheView(8,1,"MERSIS","PRIVATE_MERSIS","application/json",java.time.Instant.now(),60L,false);
+        var gib = new CacheEditorService.CacheView(7,2,"GIB","PRIVATE_GIB","application/json",java.time.Instant.now(),60L,false,"ERP",11L);
+        var mersis = new CacheEditorService.CacheView(8,1,"MERSIS","PRIVATE_MERSIS","application/json",java.time.Instant.now(),60L,false,"ERP",11L);
         String request="{\"kimlikNo\":\"10000000001\",\"kimlikTipi\":6}";
-        when(editor.find("GIB",request)).thenReturn(gib);
-        when(editor.find("MERSIS","{}")).thenReturn(mersis);
+        when(editor.find("ERP","GIB",request)).thenReturn(gib);
+        when(editor.find("ERP","MERSIS","{}")).thenReturn(mersis);
         var response=mapper.createObjectNode();
         var calls=response.putArray("output");
         calls.addObject().put("type","function_call").put("name","find_cache").put("call_id","gib")
-            .put("arguments",mapper.createObjectNode().put("serviceCode","GIB").put("requestContent",request).put("operation","VIEW").toString());
+            .put("arguments",mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent",request).put("operation","VIEW").toString());
         calls.addObject().put("type","function_call").put("name","find_cache").put("call_id","mersis")
-            .put("arguments",mapper.createObjectNode().put("serviceCode","MERSIS").put("requestContent","{}").put("operation","UPDATE").toString());
+            .put("arguments",mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","MERSIS").put("requestContent","{}").put("operation","UPDATE").toString());
         when(model.respond(any(),any())).thenReturn(response,mapper.readTree("{\"output\":[]}"));
         var history=mapper.createArrayNode();
         var result=agent.chat(history,"GIB görüntüle ve MERSIS güncelle",ConversationDomain.OPERATIONS);
@@ -116,7 +116,7 @@ class CacheAgentServiceTest {
         TestAgentAuthentication.permissions("editor",com.example.cacher.agent.security.AgentPermission.CACHE_READ);
         var response=mapper.createObjectNode();
         response.putArray("output").addObject().put("type","function_call").put("name","find_cache").put("call_id","denied")
-            .put("arguments",mapper.createObjectNode().put("serviceCode","GIB").put("requestContent","{}").put("operation","UPDATE").toString());
+            .put("arguments",mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent","{}").put("operation","UPDATE").toString());
         when(model.respond(any(),any())).thenReturn(response,mapper.readTree("{\"output\":[]}"));
         var history=mapper.createArrayNode();
         var result=agent.chat(history,"Cache güncelle",ConversationDomain.OPERATIONS);
@@ -149,6 +149,18 @@ class CacheAgentServiceTest {
         assertThat(result.size()).isEqualTo(3);
         assertThat(result.get(0).path("serviceCode").asText()).isEqualTo("GIB");
         assertThat(result.get(0).path("canUpdate").asBoolean()).isFalse();
+    }
+
+    @Test void missingClientIsNotInferredAndNeverQueriesCache() {
+        var response=mapper.createObjectNode();
+        response.putArray("output").addObject().put("type","function_call").put("name","find_cache").put("call_id","missing-client")
+            .put("arguments",mapper.createObjectNode().put("serviceCode","GIB").put("requestContent","{}").toString());
+        when(model.respond(any(),any())).thenReturn(response,mapper.readTree("{\"output\":[]}"));
+        var history=mapper.createArrayNode();
+        var result=agent.chat(history,"GIB kaydını görüntüle",ConversationDomain.OPERATIONS);
+        assertThat(result.records()).isEmpty();
+        assertThat(history.get(2).path("output").asText()).contains("CLIENT_REQUIRED");
+        verifyNoInteractions(editor);
     }
 
     @Test void fabricatedWriteToolCannotWrite() {

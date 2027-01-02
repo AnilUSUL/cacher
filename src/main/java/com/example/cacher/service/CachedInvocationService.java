@@ -40,10 +40,9 @@ public class CachedInvocationService {
             // Unusable request fields bypass both cache lookup and response caching/validation.
             return client.call(url, request.body().toString());
         }
-        ResponseCache entry = cache.findExactKey(key, externalService.getId()).orElse(null);
-        // An existing response has one shared lifetime, regardless of the reading client.
-        ServiceUsage retentionOwner = entry == null ? usage : entry.getServiceUsage();
-        long ttl = retentionOwner.getRetentionIntervalDuration() == null ? 0 : retentionOwner.getRetentionIntervalDuration();
+        ResponseCache entry = cache.findExactKey(key, usage.getId()).orElse(null);
+        // The selected client/service usage owns both the response and its lifetime.
+        long ttl = usage.getRetentionIntervalDuration() == null ? 0 : usage.getRetentionIntervalDuration();
         if (entry != null && ttl > 0 && entry.getCreatedAt() != null
                 && entry.getCreatedAt().plusSeconds(ttl).isAfter(clock.instant())
                 && patterns.reusable(rules, entry.getResponseContent())) {

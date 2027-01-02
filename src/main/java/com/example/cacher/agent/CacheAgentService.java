@@ -74,8 +74,9 @@ public class CacheAgentService {
         if (name.equals("list_services")) {
             var codes=editor.serviceCodes();
             if (domain != ConversationDomain.OPERATIONS) return mapper.writeValueAsString(codes);
+            var clientCodes=editor.clientCodes();
             return mapper.writeValueAsString(codes.stream().map(code -> Map.of("serviceCode",code,
-                    "canRead",true,"canUpdate",authorization.canUpdate())).toList());
+                    "canRead",true,"canUpdate",authorization.canUpdate(),"clientCodes",clientCodes)).toList());
         }
         if (!name.equals("find_cache")) return "{\"error\":\"Tool not allowed\"}";
         authorization.requireRead();
@@ -83,23 +84,26 @@ public class CacheAgentService {
                 : (authorization.canUpdate() ? "UPDATE" : "VIEW");
         if (!Set.of("VIEW", "UPDATE").contains(operation)) throw new IllegalArgumentException("Invalid operation");
         if (operation.equals("UPDATE")) authorization.requireUpdate();
-        CacheEditorService.CacheView c=editor.find(args.path("serviceCode").asText(),args.path("requestContent").asText());
+        if (args.path("clientCode").asText().isBlank())
+            throw new ProxyException(HttpStatus.BAD_REQUEST,"CLIENT_REQUIRED","Cache araması için client kodunu kullanıcıdan alın; tahmin etmeyin.");
+        CacheEditorService.CacheView c=editor.find(args.path("clientCode").asText(),args.path("serviceCode").asText(),args.path("requestContent").asText());
         authorization.requireRead();
         found.put(c.id(),c);
         actions.put(c.id(),operation);
         // Response bodies go to the user's editor, not to the model.
         boolean canUpdate = authorization.canUpdate() && !c.expired();
         return mapper.writeValueAsString(Map.of("cacheId",c.id(),"version",c.version(),"serviceCode",c.serviceCode(),"found",true,
-                "canUpdate",canUpdate,"expired",c.expired(),"operation",operation,"nextStep",operation.equals("UPDATE") && canUpdate ? "Düzenle" : "Görüntüle"));
+                "canUpdate",canUpdate,"expired",c.expired(),"operation",operation,"nextStep",operation.equals("UPDATE") && canUpdate ? "Düzenle" : "Görüntüle",
+                "clientCode",c.clientCode(),"serviceUsageId",c.serviceUsageId()));
     }
     private ArrayNode tools(ConversationDomain domain) {
         var definitions = (ArrayNode)mapper.readTree("""
             [
               {"type":"function","name":"list_services","description":"Kayıtlı servis kodlarını listeler.","strict":true,
                "parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}},
-              {"type":"function","name":"find_cache","description":"Servis kodu ve tam JSON request content ile en güncel istek kaydına bağlı cache bulur.","strict":true,
-               "parameters":{"type":"object","properties":{"serviceCode":{"type":"string"},"requestContent":{"type":"string","description":"Request body tamamının geçerli JSON metni; tüm alanları ve değerlerini koru."}},
-               "required":["serviceCode","requestContent"],"additionalProperties":false}}
+              {"type":"function","name":"find_cache","description":"Client kodu, servis kodu ve tam JSON request content ile o client'ın en güncel istek kaydına bağlı cache bulur.","strict":true,
+               "parameters":{"type":"object","properties":{"clientCode":{"type":"string","description":"Kullanıcının seçtiği client_system kodu; belirsizse sor, tahmin etme."},"serviceCode":{"type":"string"},"requestContent":{"type":"string","description":"Request body tamamının geçerli JSON metni; tüm alanları ve değerlerini koru."}},
+               "required":["clientCode","serviceCode","requestContent"],"additionalProperties":false}}
             ]
             """);
         if (domain == ConversationDomain.OPERATIONS) {

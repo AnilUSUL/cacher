@@ -148,7 +148,7 @@ npm --prefix frontend run build
 ```
 
 - Birim/HTTP/H2 testleri: Araç sözleşmesi, JSON eşleşmesi, hata ve yetki kontrolleri.
-- MSSQL testleri: Migration, cache paylaşımı, log bağlantıları, sürüm kontrolü ve transaction geri alma.
+- MSSQL testleri: Migration, client bazlı cache ayrımı, log bağlantıları, sürüm kontrolü ve transaction geri alma.
 - Keycloak testleri: İzole realm üzerinde gerçek RPT üretimi ve backend izin kontrolleri.
 - Frontend testleri: Sohbet, kayıt seçimi, salt okunur kullanım, düzenleme, karşılaştırma ve onaya gönderme.
 
@@ -158,7 +158,7 @@ npm --prefix frontend run build
 |---|---|
 | Keycloak giriş ve RPT | Kullanıcı bilgisi ve ortak izinler backend'den alınır. |
 | Servis listesi | Agent yalnızca `list_services` ve `find_cache` araçlarını kullanır. |
-| Tam request ile arama | Servis kodu ve tüm JSON alanları eşleştirilir; en güncel logun cache bağlantısı kullanılır. |
+| Tam request ile arama | Client kodu, servis kodu ve tüm JSON alanları eşleştirilir; seçilen client/servis kapsamındaki en güncel logun cache bağlantısı kullanılır. |
 | Servisler arası geçiş | Aynı genel sohbet farklı kayıtlı servislerde kullanılabilir. |
 | Kayıt seçimi | Kullanıcı kayıt düğmesini seçmeden editör açılmaz. |
 | Salt okunur erişim | Yeni response, gerekçe ve onaya gönderme kontrolleri kapalıdır. |
@@ -167,10 +167,40 @@ npm --prefix frontend run build
 | Değişiklik yapılmaması | Uyarı gösterilir; önizleme veya onay talebi oluşturulmaz. |
 | Onaya gönderme | Asıl cache değişmez; talep oluşturulur. |
 | Checker kararı | İzin ve sahiplik doğrulanır; kişi kendi talebine karar veremez. |
-| Onaylanan güncelleme | Ortak cache içeriği değişir; mevcut TTL korunur. |
+| Onaylanan güncelleme | Yalnızca seçili client’ın cache içeriği değişir; diğer client’lar ve mevcut TTL korunur. |
 | Eski sohbetlerin geçişi | V16 desteklenmeyen alanları genel sohbete taşır; sahiplik, geçmiş ve süre korunur. |
 | İzin değişikliği | Önceki çalışma alanı temizlenir; gecikmiş yanıtlar uygulanmaz. |
 
 ## Canlı ortam kontrolü
 
 Uygulamadan yeni giriş başlatın; read yetkili hesapla arama ve görüntüleme, maker ile değişiklik talebi, farklı checker ile onay/red akışını deneyin. Geçerli/süresi dolmuş cache ve servisler arası geçiş durumlarını ayrı kontrol edin. Canlı kontrol yapılmadan yalnızca otomatik test sonucuna dayanarak tarayıcı akışının doğrulandığını varsaymayın.
+
+
+## Client bazlı cache ayrımı — 31 Aralık 2026
+
+Bu bölüm önceki tarihli paylaşılan cache davranışının yerini alır. Değişiklikler `/Users/anilusul/Repos/cacher` projesine uygulandı. Cache kimliği `(service_usage_id, cache_key)` çiftidir; client kodu anahtar metnine eklenmez. Arama, AI araç sözleşmesi, editör, onay bağlamı ve test veri üreticisi buna göre güncellendi. Önceki görüntüleme modu/izin mesajı UX bulgusu da düzeltildi.
+
+### Otomatik doğrulama
+
+Aynı kaynakların izole çalışma kopyasında 646 test başarılı: 222 backend birim/HTTP/H2, 130 gerçek MSSQL, 4 gerçek Keycloak RPT ve 290 frontend testi. Hata ve atlanan test yok. `checkTestDataGenerator`, backend `bootJar` ve bağımsız frontend üretim derlemesi başarılı. Test edilmiş kaynaklar ve ayrı derlemeler hedef projeye aktarıldı; `git diff --check` başarılı.
+
+### Canlı doğrulama
+
+Yerel GIB mock servisi, gerçek MSSQL, Keycloak ve test kimlik sağlayıcısı kullanıldı. Geçici reader, maker ve checker hesaplarıyla SAML → PKCE → RPT girişi tamamlandı.
+
+| Kontrol | Sonuç |
+|---|---|
+| Aynı request, üç client | ERP/CRM/PORTAL için ilk çağrı MISS, tekrarı HIT. |
+| Anahtar ve kayıt ayrımı | Üç kaydın anahtarı `89999990001` + `|` + `6`; usage ID’leri sırasıyla 11/12/13, cache ID’leri 90217/90218/90219. |
+| Log ilişkileri | Başka client’ın cache kaydına bağlanan log sayısı 0. |
+| Client belirtilmemesi | Arama HTTP 400 döndü. |
+| Yetki ve onay | Reader önizlemesi ve maker’ın kendi talebini onaylaması HTTP 403 döndü. Gönderme sırasında cache değişmedi; farklı checker onayladı. |
+| Güncelleme izolasyonu | Onay yalnızca ERP içeriğini/sürümünü değiştirdi. CRM/PORTAL aynı kaldı. Tüm kayıtlarda created_at ve TTL korundu. |
+| Gerçek LLM | GLM 5.3 Flash / fireworks/spot/flex üzerinden ERP VIEW ve CRM UPDATE istekleri doğru client cache kaydını ve doğru kayıt eylemini döndürdü. |
+| Tarayıcı | Yeni proje frontend’inde Client dropdown görüldü. Aynı GIB request ERP ve CRM seçilerek sorgulandı; editörde ilgili client ve bağımsız güncel içerikler doğrulandı. |
+
+### Son veri durumu
+
+Eski 2005 request_log ve 101 response_cache kaydı taşınmadan silindi. Canlı kontrolde üretilen kayıtlar da test sonunda backend durdurularak aynı bakım scriptiyle temizlendi. Son doğrulama: request_log **0**, response_cache **0**. Identity sayaçları sıfırlanmadı. Tanımlar ve onay audit geçmişi korundu; bekleyen cache içerik talepleri STALE durumuna alındı. Geçici test kullanıcıları ve test sohbetleri kaldırıldı.
+
+V17 yalnızca onay bağlamı kolonlarını ve sorgu indekslerini ekledi; başarılı olarak uygulandı. Otomatik veri silen migration eklenmedi. Kullanıcı token’ına client yetkisi ekleme ve kullanıcıya göre client kısıtlama ayrı aşamadır; mevcut RPT işlem izinleri korundu.

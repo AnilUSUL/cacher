@@ -29,7 +29,7 @@ public class CacheAgentController {
     }
     public record CreateConversationRequest(@NotNull ConversationDomain domain) {}
     public record ChatRequest(@NotNull UUID conversationId, @NotBlank @Size(max=4000) String message) {}
-    public record CacheSearchRequest(@NotBlank @Size(max=100) String serviceCode,
+    public record CacheSearchRequest(@NotBlank @Size(max=64) String clientCode, @NotBlank @Size(max=100) String serviceCode,
             @NotBlank @Size(max=100000) String requestContent) {}
     public record PreviewRequest(@Positive long cacheId, @PositiveOrZero long version,
             @NotBlank @Size(max=100000) String response, @NotBlank @Size(max=1000) String reason) {}
@@ -63,9 +63,11 @@ public class CacheAgentController {
     public CacheEditorService.CacheView get(@PathVariable long id) { return editor.get(id); }
     @GetMapping("/services")
     public java.util.List<String> services() { return editor.serviceCodes(); }
+    @GetMapping("/client-codes")
+    public java.util.List<String> clients() { return editor.clientCodes(); }
     @PostMapping("/cache/search")
     public CacheEditorService.CacheView search(@Valid @RequestBody CacheSearchRequest request) {
-        return editor.find(request.serviceCode(), request.requestContent());
+        return editor.find(request.clientCode(), request.serviceCode(), request.requestContent());
     }
     @PostMapping("/previews")
     public CacheEditorService.Preview preview(@Valid @RequestBody PreviewRequest request, Principal principal) {

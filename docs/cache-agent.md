@@ -28,16 +28,16 @@ Mevcut `application.yml` içinde agent varsayılanı açıktır (`CACHER_AGENT_E
 
 ## Request body ile doğrudan arama
 
-Sol menüden **Okuma/Güncelleme** ekranını açın. Yetkili olduğunuz kayıtlı servisi seçin, request body’nin tamamını JSON olarak girip **Kaydı sorgula** düğmesine basın. Form `POST /api/v1/agent/cache/search` çağırır; sohbet veya model çağrısı yapılmaz. **AI Sohbet** menüsü mevcut doğal dil akışını açar. İki ekranın sohbet ve taslakları menü değiştirirken korunur. **Onaylar**, kendi taleplerinizi ve yetkiniz dahilinde incelenecek talepleri gösterir.
+Sol menüden **Okuma/Güncelleme** ekranını açın. Yetkili olduğunuz client ve kayıtlı servisi seçin, request body’nin tamamını JSON olarak girip **Kaydı sorgula** düğmesine basın. Form `POST /api/v1/agent/cache/search` çağırır; sohbet veya model çağrısı yapılmaz. **AI Sohbet** menüsü mevcut doğal dil akışını açar. İki ekranın sohbet ve taslakları menü değiştirirken korunur. **Onaylar**, kendi taleplerinizi ve yetkiniz dahilinde incelenecek talepleri gösterir.
 
-Arama servis kodu ve tüm JSON içeriğini eşleştirir; `query_date DESC, id DESC` sırasındaki ilk eşleşmenin `response_cache_id` kaydına gider. Yanıtın `response_content` bilgisi Mevcut response alanında gösterilir. Nesne alan sırası ve boşluklar eşleşmeyi etkilemez; alan değerleri ve dizi sırası önemlidir. En güncel logun cache bağlantısı boşsa eski bir kayda dönülmez.
+Arama client kodu, servis kodu ve tüm JSON içeriğini eşleştirir; `query_date DESC, id DESC` sırasındaki ilk eşleşmenin `response_cache_id` kaydına gider. Yanıtın `response_content` bilgisi Mevcut response alanında gösterilir. Nesne alan sırası ve boşluklar eşleşmeyi etkilemez; alan değerleri ve dizi sırası önemlidir. En güncel logun cache bağlantısı boşsa eski bir kayda dönülmez.
 
 İlgili serviste sayfa + read izni olan kullanıcı yalnızca okuyabilir. Aynı servis için update izni de varsa Yeni response ve gerekçe alanları açılır. Güncelleme mevcut önizleme/onay akışıyla yapılır; sürüm kontrolü, audit ve cache süresinin korunması devam eder. Tüm kayıtlı servisler ortak cache izinlerini kullanır. Servis listesi `GET /api/v1/agent/services` ile yalnızca okunabilir servisleri döndürür; backend her arama ve yazmada izinleri yeniden kontrol eder.
 
 Arama isteği:
 
 ```json
-{"serviceCode":"GIB","requestContent":"{\"kimlikNo\":\"12300098706\",\"kimlikTipi\":6}"}
+{"clientCode":"ERP","serviceCode":"GIB","requestContent":"{\"kimlikNo\":\"12300098706\",\"kimlikTipi\":6}"}
 ```
 
 `requestContent`, tam JSON body’nin metnidir (en fazla 100.000 karakter). Geçersiz/null JSON 400, yetkisiz servis 403, eşleşmeyen log veya cache 404 döner. Dış servise istek atılmaz; yeni cache/log oluşturulmaz. Ek Keycloak izni veya veritabanı migration’ı gerekmez. Yeni endpoint’ler için backend yeniden başlatılmalıdır.
@@ -177,7 +177,7 @@ Bu kural tüm araç döngüsü turlarında geçerlidir. Yalnızca `fireworks/spo
 
 ## Request content ve cache key
 
-`find_cache` parametreleri `serviceCode` ve `requestContent` (tam request body’nin JSON metni) şeklindedir. Sohbet mesajı en fazla 4.000 karakterdir. Cache key zaten tüm request body’den üretilir; VKN’ye özel bir anahtar yoktur. SHA-256 girdisi servis kimliği, URL, HTTP metodu, içerik tipi ve alan adları sıralanmış JSON gövdesini içerir. İstemci kodu anahtara katılmaz. Aynı servis ve aynı içerik farklı istemcilerde ortak cache kullanır; herhangi bir alanın değeri değişirse farklı key oluşur. Anahtar algoritması korunmuştur; mevcut cache kayıtlarını yeniden üretmek gerekmez.
+`find_cache` parametreleri `clientCode`, `serviceCode`, `requestContent` ve OPERATIONS sohbetinde `operation` alanlarıdır. Tam request JSON kullanıcıdan alınır; client belirsizse sorulur. Anahtar yalnızca request_key_pattern alan değerlerinin `|` ile birleştirilmesidir; client kodu anahtara eklenmez. Cache lookup `service_usage_id + cache_key` ile yapılır. Farklı client’lar aynı cache_key değerini kullansa da farklı kayıtlara bağlanır. Güncelleme yalnızca seçili client’ı etkiler; created_at ve TTL korunur.
 
 ## Ortak ekran doğrulaması — 26 Ekim 2026
 

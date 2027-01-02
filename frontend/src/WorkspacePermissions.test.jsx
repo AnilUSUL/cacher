@@ -4,7 +4,7 @@ import CacheWorkspace from './CacheWorkspace.jsx';
 import ChangePreview from './components/ChangePreview.jsx';
 
 const rights = (update = false) => ({ pages: { cacheOperations: true, aiChat: true, approvals: update }, operations: { read: true, update, approve: false, reject: false } });
-const record = { id: 7, version: 1, serviceCode: 'GIB', content: '{"ad":"Ali","items":[]}' };
+const record = { id: 7, version: 1, clientCode: 'ERP', serviceUsageId: 11, serviceCode: 'GIB', content: '{"ad":"Ali","items":[]}' };
 function setup(domain = 'CACHE', permissions = rights()) {
   const value = { ...record, serviceCode: domain === 'CACHE' ? 'MERSIS' : 'GIB' };
   const api = vi.fn(async path => {

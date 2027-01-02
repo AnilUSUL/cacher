@@ -12,6 +12,8 @@ public class CacheChange {
     @Column(name = "cache_id") Long cacheId;
     @Column(name = "cache_version", nullable = false) long cacheVersion;
     @Column(name = "service_id") Long serviceId;
+    @Column(name = "service_usage_id") Long serviceUsageId;
+    @Column(name = "client_code", length = 64) String clientCode;
     @Nationalized @Column(name = "actor", nullable = false, length = 255) String actor;
     @Column(name = "actor_issuer", nullable = false, length = 512) String actorIssuer;
     @Nationalized @Column(name = "reason", nullable = false, length = 1000) String reason;

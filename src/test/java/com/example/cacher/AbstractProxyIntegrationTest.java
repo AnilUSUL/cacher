@@ -1071,22 +1071,26 @@ abstract class AbstractProxyIntegrationTest {
             }
         }
     }
-    @Test void patternKeySharesAcrossClientsAndIgnoresUnselectedFields() {
+    @Test void samePatternKeyIsIsolatedAcrossClientsAndIgnoresUnselectedFieldsWithinEachUsage() {
         configurePatterns("kimlikTipi + kimlikNo", 0, "result", "başarılı");
         jdbc.update("UPDATE request_key_pattern SET item_path='kimlikNo + kimlikTipi' WHERE cache_definition_id IN "
                 + "(SELECT d.id FROM cache_definition d JOIN service_usage u ON u.id=d.service_usage_id JOIN client_system c ON c.id=u.client_system_id WHERE c.code='CRM')");
         var first = new ProxyRequest(mapper.readTree("{\"kimlikTipi\":6,\"kimlikNo\":\"12300098706\",\"name\":\"Ali\"}"));
         var second = new ProxyRequest(mapper.readTree("{\"kimlikNo\":\"12300098706\",\"kimlikTipi\":6,\"name\":\"Veli\"}"));
         assertThat(proxy.execute("ERP", "GIB", first).cached()).isFalse();
-        assertThat(proxy.execute("CRM", "GIB", second).cached()).isTrue();
-        assertThat(calls.get()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT response_cache_id) FROM request_log", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT cache_key FROM response_cache", String.class)).isEqualTo("12300098706|6");
-        proxy.execute("CRM", "GIB", new ProxyRequest(mapper.readTree("{\"kimlikNo\":\"12300098707\",\"kimlikTipi\":6}")));
+        assertThat(proxy.execute("CRM", "GIB", second).cached()).isFalse();
+        assertThat(proxy.execute("ERP", "GIB", second).cached()).isTrue();
+        assertThat(proxy.execute("CRM", "GIB", first).cached()).isTrue();
         assertThat(calls.get()).isEqualTo(2);
-        assertThat(count("response_cache")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT response_cache_id) FROM request_log", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT cache_key FROM response_cache", String.class)).containsExactly("12300098706|6","12300098706|6");
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT service_usage_id) FROM response_cache",Integer.class)).isEqualTo(2);
+        proxy.execute("CRM", "GIB", new ProxyRequest(mapper.readTree("{\"kimlikNo\":\"12300098707\",\"kimlikTipi\":6}")));
+        assertThat(calls.get()).isEqualTo(3);
+        assertThat(count("response_cache")).isEqualTo(3);
         assertAllLogsLinked();
     }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"NO_DEFINITION", "EMPTY_DEFINITION", "REQUEST_ONLY", "RESPONSE_ONLY"})
     void incompletePatternsBypassExistingCacheAndNeverWriteNewCache(String mode) {
@@ -1128,7 +1132,7 @@ abstract class AbstractProxyIntegrationTest {
         for (String identity : identities) {
             var body = new ProxyRequest(mapper.createObjectNode().put("vkn", identity));
             assertThat(proxy.execute("ERP", "GIB", body).cached()).isFalse();
-            assertThat(proxy.execute("CRM", "GIB", body).cached()).isTrue();
+            assertThat(proxy.execute("ERP", "GIB", body).cached()).isTrue();
         }
         assertThat(calls.get()).isEqualTo(identities.size());
         assertThat(jdbc.queryForList("SELECT cache_key FROM response_cache", String.class)).containsExactlyInAnyOrderElementsOf(identities);
@@ -1142,8 +1146,8 @@ abstract class AbstractProxyIntegrationTest {
         proxy.execute("ERP", "GIB", request());
         responseBody = "{\"service\":\"MERSIS\"}";
         assertThat(proxy.execute("ERP", "MERSIS", request()).cached()).isFalse();
-        assertThat(proxy.execute("CRM", "GIB", request()).content()).contains("GIB");
-        assertThat(proxy.execute("CRM", "MERSIS", request()).content()).contains("MERSIS");
+        assertThat(proxy.execute("ERP", "GIB", request()).content()).contains("GIB");
+        assertThat(proxy.execute("ERP", "MERSIS", request()).content()).contains("MERSIS");
         assertThat(jdbc.queryForList("SELECT cache_key FROM response_cache", String.class)).containsExactly("123", "123");
         assertThat(calls.get()).isEqualTo(2);
         assertAllLogsLinked();
@@ -1157,7 +1161,7 @@ abstract class AbstractProxyIntegrationTest {
         responseBody = "{\"result\":\"pattern response\"}";
         var body = new ProxyRequest(mapper.createObjectNode().put("vkn", oldKey));
         assertThat(proxy.execute("ERP", "GIB", body).cached()).isFalse();
-        var hit = proxy.execute("CRM", "GIB", body);
+        var hit = proxy.execute("ERP", "GIB", body);
         assertThat(hit.cached()).isTrue();
         assertThat(hit.content()).isEqualTo(responseBody);
         assertThat(jdbc.queryForList("SELECT cache_key FROM response_cache", String.class)).containsExactly(oldKey);
@@ -1237,7 +1241,7 @@ abstract class AbstractProxyIntegrationTest {
         assertThat(count("response_cache")).isZero();
         responseBody = "{\"islemSonucu\":\"BAŞARILI\",\"kod\":\"00\"}";
         assertThat(proxy.execute("ERP", "GIB", request()).cached()).isFalse();
-        assertThat(proxy.execute("CRM", "GIB", request()).cached()).isTrue();
+        assertThat(proxy.execute("ERP", "GIB", request()).cached()).isTrue();
         assertThat(calls.get()).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM request_log WHERE response_cache_id IS NOT NULL", Integer.class)).isEqualTo(2);
     }
@@ -1323,15 +1327,15 @@ abstract class AbstractProxyIntegrationTest {
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(count("response_item_path_value")).isEqualTo(1);
     }
-    @Test void hitExpiryAndCrossClientSharing() {
+    @Test void hitExpiryAndClientIsolation() {
         assertThat(proxy.execute("ERP", "GIB", request()).cached()).isFalse();
         assertThat(proxy.execute("ERP", "GIB", request()).cached()).isTrue();
         assertThat(calls.get()).isEqualTo(1);
         jdbc.update("UPDATE response_cache SET created_at = ?", utc(java.time.Instant.now().minusSeconds(61)));
         assertThat(proxy.execute("ERP", "GIB", request()).cached()).isFalse();
-        assertThat(proxy.execute("CRM", "GIB", request()).cached()).isTrue();
-        assertThat(calls.get()).isEqualTo(2);
-        assertThat(count("response_cache")).isEqualTo(1);
+        assertThat(proxy.execute("CRM", "GIB", request()).cached()).isFalse();
+        assertThat(calls.get()).isEqualTo(3);
+        assertThat(count("response_cache")).isEqualTo(2);
         assertThat(count("request_log")).isEqualTo(4);
         assertAllLogsLinked();
     }
@@ -1349,7 +1353,7 @@ abstract class AbstractProxyIntegrationTest {
     @Test void nonJson200IsCachedLinkedAndPreservesContentType() {
         contentType = "text/plain";
         var first = proxy.execute("ERP", "GIB", request());
-        var hit = proxy.execute("CRM", "GIB", request());
+        var hit = proxy.execute("ERP", "GIB", request());
         assertThat(hit.cached()).isTrue();
         assertThat(hit.content()).isEqualTo(first.content());
         assertThat(hit.contentType()).isEqualTo(first.contentType()).startsWith("text/plain");
@@ -1398,7 +1402,7 @@ abstract class AbstractProxyIntegrationTest {
         assertThat(count("response_cache")).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM request_log WHERE response_cache_id IS NOT NULL", Integer.class)).isZero();
     }
-    @Test void concurrentRequestsMakeOnePaidCall() throws Exception {
+    @Test void concurrentRequestsMakeOnePaidCallPerUsage() throws Exception {
         configurePatterns("vkn", 1, "result", null);
         try (var executor = Executors.newFixedThreadPool(6)) {
             CountDownLatch start = new CountDownLatch(1);
@@ -1410,10 +1414,10 @@ abstract class AbstractProxyIntegrationTest {
             start.countDown();
             for (var task : tasks) task.get(30, TimeUnit.SECONDS);
         }
-        assertThat(calls.get()).isEqualTo(1);
+        assertThat(calls.get()).isEqualTo(2);
         assertThat(count("request_log")).isEqualTo(6);
         assertAllLogsLinked();
-        assertThat(count("response_cache")).isEqualTo(1);
+        assertThat(count("response_cache")).isEqualTo(2);
     }
     @Test void zeroTtlDoesNotReuseResponse() {
         jdbc.update("UPDATE service_usage SET retention_interval_duration = 0");
@@ -1532,22 +1536,22 @@ abstract class AbstractProxyIntegrationTest {
         assertThat(calls.get()).isEqualTo(2);
     }
 
-    @Test void clientsShareSameBodyButDifferentBodiesHaveSeparateResponses() {
+    @Test void clientsAndDifferentBodiesHaveSeparateResponses() {
         configurePatterns("vkn", 1, "vkn", null);
         echoBody = true;
         var first = proxy.execute("ERP", "GIB", request());
         var same = proxy.execute("CRM", "GIB", request());
         var otherRequest = new ProxyRequest(mapper.readTree("{\"vkn\":\"456\"}"));
         var different = proxy.execute("CRM", "GIB", otherRequest);
-        assertThat(same.cached()).isTrue();
+        assertThat(same.cached()).isFalse();
         assertThat(same.content()).isEqualTo(first.content());
         assertThat(different.cached()).isFalse();
         assertThat(different.content()).isNotEqualTo(first.content());
         var sharedOther = proxy.execute("ERP", "GIB", otherRequest);
-        assertThat(sharedOther.cached()).isTrue();
+        assertThat(sharedOther.cached()).isFalse();
         assertThat(sharedOther.content()).isEqualTo(different.content());
-        assertThat(calls.get()).isEqualTo(2);
-        assertThat(count("response_cache")).isEqualTo(2);
+        assertThat(calls.get()).isEqualTo(4);
+        assertThat(count("response_cache")).isEqualTo(4);
     }
 
     @Test void sameBodyOnDifferentServicesDoesNotShareCache() {
@@ -1561,43 +1565,80 @@ abstract class AbstractProxyIntegrationTest {
         assertThat(count("response_cache")).isEqualTo(2);
     }
 
-    @Test void expiredSharedResponseChangesOwnerOnRefreshAndCleanupUsesNewOwner() {
+    @Test void expiringOrCleaningOneClientDoesNotChangeAnotherClientCache() {
         proxy.execute("ERP", "GIB", request());
         jdbc.update("UPDATE response_cache SET created_at=?", utc(java.time.Instant.now().minusSeconds(61)));
         assertThat(proxy.execute("CRM", "GIB", request()).cached()).isFalse();
-        assertThat(jdbc.queryForObject("SELECT c.code FROM response_cache r JOIN service_usage u ON u.id=r.service_usage_id JOIN client_system c ON c.id=u.client_system_id", String.class)).isEqualTo("CRM");
+        assertThat(count("response_cache")).isEqualTo(2);
         jdbc.update("UPDATE service_usage SET retention_interval_duration=0 WHERE client_system_id=(SELECT id FROM client_system WHERE code='ERP')");
-        assertThat(cleanup.cleanupExpired()).isZero();
-        assertThat(proxy.execute("ERP", "GIB", request()).cached()).isTrue();
-        jdbc.update("UPDATE response_cache SET created_at=?", utc(java.time.Instant.now().minusSeconds(61)));
         assertThat(cleanup.cleanupExpired()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT c.code FROM response_cache r JOIN service_usage u ON u.id=r.service_usage_id JOIN client_system c ON c.id=u.client_system_id", String.class)).isEqualTo("CRM");
+        assertThat(proxy.execute("CRM", "GIB", request()).cached()).isTrue();
+        assertThat(calls.get()).isEqualTo(2);
     }
-    @Test void fullRequestSearchUsesNewestGibLogAcrossClientsAndPages() {
+
+    @Test void clientScopedSearchNeverReturnsNewerOtherClientAndRejectsCrossClientLogLink() {
+        String body="{\"vkn\":\"123\"}";
+        proxy.execute("ERP","GIB",request());
+        var erp=editor.find("ERP","GIB",body);
+        responseBody="{\"result\":\"CRM response\"}";
+        proxy.execute("CRM","GIB",request());
+        var crm=editor.find("CRM","GIB",body);
+        assertThat(erp.id()).isNotEqualTo(crm.id());
+        assertThat(erp.serviceUsageId()).isNotEqualTo(crm.serviceUsageId());
+        assertThat(editor.find("ERP","GIB",body).content()).isEqualTo(erp.content());
+        assertThat(crm.clientCode()).isEqualTo("CRM");
+        jdbc.update("UPDATE request_log SET response_cache_id=? WHERE client_system_code='ERP'",crm.id());
+        assertThatThrownBy(()->editor.find("ERP","GIB",body)).isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("CACHE_CLIENT_MISMATCH"));
+    }
+    @Test void differentClientTtlsAndRefreshesAreIndependent() {
+        jdbc.update("UPDATE service_usage SET retention_interval_duration=5 WHERE client_system_id=(SELECT id FROM client_system WHERE code='ERP')");
+        proxy.execute("ERP","GIB",request());
+        proxy.execute("CRM","GIB",request());
+        var crm=editor.find("CRM","GIB","{\"vkn\":\"123\"}");
+        jdbc.update("UPDATE response_cache SET created_at=?",utc(java.time.Instant.now().minusSeconds(6)));
+        responseBody="{\"result\":\"ERP refreshed\"}";
+        assertThat(proxy.execute("ERP","GIB",request()).cached()).isFalse();
+        assertThat(proxy.execute("CRM","GIB",request()).cached()).isTrue();
+        assertThat(editor.get(crm.id()).content()).isEqualTo(crm.content());
+        assertThat(calls.get()).isEqualTo(3);
+        assertThat(count("response_cache")).isEqualTo(2);
+    }
+    @Test void approvalRejectsChangedClientUsageEvenWhenCacheVersionWasNotChanged() {
+        proxy.execute("ERP","GIB",request());
+        var cache=editor.find("ERP","GIB","{\"vkn\":\"123\"}");
+        var preview=editor.preview(cache.id(),cache.version(),"{\"result\":\"edited\"}","Client binding test","editor");
+        long crmUsage=jdbc.queryForObject("SELECT u.id FROM service_usage u JOIN client_system c ON c.id=u.client_system_id WHERE c.code='CRM'",Long.class);
+        jdbc.update("UPDATE response_cache SET service_usage_id=? WHERE id=?",crmUsage,cache.id());
+        assertThatThrownBy(()->changeRequests.submit(preview.id())).isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("CHANGE_STALE"));
+        assertThat(editor.get(cache.id()).content()).isEqualTo(cache.content());
+    }
+    @Test void fullRequestSearchUsesNewestGibLogWithinClientAcrossPages() {
         configurePatterns("kimlikNo + year", 1, "result", null);
         String first="{\"kimlikNo\":\"10000000001\",\"year\":2025}";
         String second="{\"kimlikNo\":10000000001,\"year\":2026}";
         proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(first)));
-        long firstCache=editor.find("GIB",first).id();
-        proxy.execute("CRM","GIB",new ProxyRequest(mapper.readTree(second)));
-        long secondCache=editor.find("GIB",second).id();
+        long firstCache=editor.find("ERP","GIB",first).id();
+        proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(second)));
+        long secondCache=editor.find("ERP","GIB",second).id();
         assertThat(firstCache).isNotEqualTo(secondCache);
         var now=java.time.Instant.now();
         jdbc.update("UPDATE request_log SET query_date=? WHERE response_cache_id=?",utc(now.plusSeconds(10)),firstCache);
         jdbc.update("UPDATE request_log SET query_date=? WHERE response_cache_id=?",utc(now),secondCache);
         for (int i=0;i<101;i++)
-            jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",
+            jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,'ERP',?,?)",
                 utc(now.plusSeconds(30+i)),"GIB","{\"unrelated\":\"10000000001\",\"kimlikNo\":\"10000000002\"}");
-        jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",
+        jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,'ERP',?,?)",
             utc(now.plusSeconds(200)),"MERSIS",first);
-        jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",
+        jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,'ERP',?,?)",
             utc(now.plusSeconds(201)),"GIB","invalid JSON");
-        assertThat(editor.find("GIB",first).id()).isEqualTo(firstCache);
-        assertThat(editor.find("GIB",second).id()).isEqualTo(secondCache);
-        assertThatThrownBy(() -> editor.find("GIB","{\"kimlikNo\":\"10000000001\"}"))
+        assertThat(editor.find("ERP","GIB",first).id()).isEqualTo(firstCache);
+        assertThat(editor.find("ERP","GIB",second).id()).isEqualTo(secondCache);
+        assertThatThrownBy(() -> editor.find("ERP","GIB","{\"kimlikNo\":\"10000000001\"}"))
             .isInstanceOfSatisfying(ProxyException.class, e -> assertThat(e.getCode()).isEqualTo("REQUEST_LOG_NOT_FOUND"));
         jdbc.update("UPDATE request_log SET query_date=?,request_content=? WHERE response_cache_id=?",
             utc(now.plusSeconds(20)),first,secondCache);
-        assertThat(editor.find("GIB",first).id()).isEqualTo(secondCache);
+        assertThat(editor.find("ERP","GIB",first).id()).isEqualTo(secondCache);
         assertThat(calls.get()).isEqualTo(2);
     }
 
@@ -1605,21 +1646,21 @@ abstract class AbstractProxyIntegrationTest {
         configurePatterns("kimlikNo", 1, "result", null);
         String body="{\"kimlikNo\":\"10000000001\"}";
         proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(body)));
-        jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",
+        jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,'ERP',?,?)",
             utc(java.time.Instant.now().plusSeconds(30)),"GIB",body);
-        assertThatThrownBy(() -> editor.find("GIB",body))
+        assertThatThrownBy(() -> editor.find("ERP","GIB",body))
             .isInstanceOfSatisfying(ProxyException.class, e -> assertThat(e.getCode()).isEqualTo("CACHE_NOT_FOUND"));
-        assertThatThrownBy(() -> editor.find("GIB","{\"kimlikNo\":\"10000000002\"}"))
+        assertThatThrownBy(() -> editor.find("ERP","GIB","{\"kimlikNo\":\"10000000002\"}"))
             .isInstanceOfSatisfying(ProxyException.class, e -> assertThat(e.getCode()).isEqualTo("REQUEST_LOG_NOT_FOUND"));
     }
 
-    @Test void agentFindUsesLatestQueryDateAcrossClientsRatherThanIdOrCurrentCacheKey() {
+    @Test void agentFindUsesLatestQueryDateWithinClientRatherThanIdOrCurrentCacheKey() {
         var body=new ProxyRequest(mapper.readTree("{\"vkn\":\"1000000015\"}"));
         proxy.execute("ERP","GIB",body);
         long firstLog=jdbc.queryForObject("SELECT id FROM request_log",Long.class);
         long firstCache=jdbc.queryForObject("SELECT response_cache_id FROM request_log",Long.class);
         jdbc.update("UPDATE response_cache SET cache_key='historic-key' WHERE id=?", firstCache);
-        proxy.execute("CRM","GIB",body);
+        proxy.execute("ERP","GIB",body);
         long secondLog=jdbc.queryForObject("SELECT MAX(id) FROM request_log",Long.class);
         long secondCache=jdbc.queryForObject("SELECT response_cache_id FROM request_log WHERE id=?",Long.class,secondLog);
         assertThat(secondCache).isNotEqualTo(firstCache);
@@ -1629,22 +1670,22 @@ abstract class AbstractProxyIntegrationTest {
         // Unrelated newer rows must not hide the matching service/body.
         jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",utc(now.plusSeconds(30)),"MERSIS","{\"vkn\":\"1000000015\"}");
         jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",utc(now.plusSeconds(30)),"GIB","{\"vkn\":\"1000000016\"}");
-        assertThat(editor.find("GIB","{\"vkn\":\"1000000015\"}").id()).isEqualTo(firstCache);
+        assertThat(editor.find("ERP","GIB","{\"vkn\":\"1000000015\"}").id()).isEqualTo(firstCache);
         // Equal query dates use descending id as a deterministic tie-breaker.
         jdbc.update("UPDATE request_log SET query_date=? WHERE id=?",utc(now.plusSeconds(10)),secondLog);
-        assertThat(editor.find("GIB","{\"vkn\":\"1000000015\"}").id()).isEqualTo(secondCache);
+        assertThat(editor.find("ERP","GIB","{\"vkn\":\"1000000015\"}").id()).isEqualTo(secondCache);
         assertThat(calls.get()).isEqualTo(2);
     }
     @Test void agentFindDoesNotFallBackWhenLatestLogHasNoCacheOrNoLogExists() {
         var body=new ProxyRequest(mapper.readTree("{\"vkn\":\"1000000015\"}"));
         proxy.execute("ERP","GIB",body);
         jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,?,?,?)",
-            utc(java.time.Instant.now().plusSeconds(30)),"CRM","GIB","{\"vkn\":\"1000000015\"}");
-        assertThatThrownBy(()->editor.find("GIB","{\"vkn\":\"1000000015\"}"))
+            utc(java.time.Instant.now().plusSeconds(30)),"ERP","GIB","{\"vkn\":\"1000000015\"}");
+        assertThatThrownBy(()->editor.find("ERP","GIB","{\"vkn\":\"1000000015\"}"))
             .isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("CACHE_NOT_FOUND"));
         jdbc.update("DELETE FROM request_log");
         assertThat(count("response_cache")).isEqualTo(1);
-        assertThatThrownBy(()->editor.find("GIB","{\"vkn\":\"1000000015\"}"))
+        assertThatThrownBy(()->editor.find("ERP","GIB","{\"vkn\":\"1000000015\"}"))
             .isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("REQUEST_LOG_NOT_FOUND"));
         assertThat(calls.get()).isEqualTo(1);
     }
@@ -1653,20 +1694,20 @@ abstract class AbstractProxyIntegrationTest {
         String body="{\"customer\":{\"id\":42,\"name\":\"Örnek\"},\"period\":2026,\"items\":[1,2]}";
         String reordered="{ \"items\": [1,2], \"period\":2026, \"customer\":{\"name\":\"Örnek\",\"id\":42} }";
         proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(body)));
-        assertThat(proxy.execute("CRM","GIB",new ProxyRequest(mapper.readTree(reordered))).cached()).isTrue();
-        long firstCache=editor.find("GIB",reordered).id();
+        assertThat(proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(reordered))).cached()).isTrue();
+        long firstCache=editor.find("ERP","GIB",reordered).id();
         String different=body.replace("2026","2025");
-        assertThat(proxy.execute("CRM","GIB",new ProxyRequest(mapper.readTree(different))).cached()).isFalse();
-        assertThat(editor.find("GIB",different).id()).isNotEqualTo(firstCache);
+        assertThat(proxy.execute("ERP","GIB",new ProxyRequest(mapper.readTree(different))).cached()).isFalse();
+        assertThat(editor.find("ERP","GIB",different).id()).isNotEqualTo(firstCache);
         // Existing formatted logs remain searchable even beyond the first database slice.
         jdbc.update("UPDATE request_log SET request_content=? WHERE response_cache_id=?",reordered,firstCache);
-        for(int i=0;i<101;i++) jdbc.update("INSERT INTO request_log(query_date,external_service_code,request_content) VALUES (?,?,?)",
+        for(int i=0;i<101;i++) jdbc.update("INSERT INTO request_log(query_date,client_system_code,external_service_code,request_content) VALUES (?,'ERP',?,?)",
             utc(java.time.Instant.now().plusSeconds(30)),"GIB",i==0?"{invalid":"{\"unrelated\":"+i+"}");
-        assertThat(editor.find("GIB",body).id()).isEqualTo(firstCache);
-        assertThatThrownBy(()->editor.find("GIB",body.replace("[1,2]","[2,1]")))
+        assertThat(editor.find("ERP","GIB",body).id()).isEqualTo(firstCache);
+        assertThatThrownBy(()->editor.find("ERP","GIB",body.replace("[1,2]","[2,1]")))
             .isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("REQUEST_LOG_NOT_FOUND"));
         for(String invalid:java.util.List.of("", "null", "{", "{} {}"))
-            assertThatThrownBy(()->editor.find("GIB",invalid))
+            assertThatThrownBy(()->editor.find("ERP","GIB",invalid))
                 .isInstanceOfSatisfying(ProxyException.class,e->assertThat(e.getCode()).isEqualTo("INVALID_LOOKUP"));
         assertThat(calls.get()).isEqualTo(2);
     }
@@ -1679,7 +1720,7 @@ abstract class AbstractProxyIntegrationTest {
         TestAgentAuthentication.permissions("reader",CACHE_READ);
         assertThat(editor.serviceCodes()).containsExactly("GIB","MERSIS","NEW_SERVICE");
         for (String service : editor.serviceCodes()) {
-            var value=editor.find(service,"{\"vkn\":\"123\"}");
+            var value=editor.find("ERP",service,"{\"vkn\":\"123\"}");
             assertThat(value.serviceCode()).isEqualTo(service);
             assertThatThrownBy(() -> editor.preview(value.id(),value.version(),"{}","Test","reader")).isInstanceOf(AccessDeniedException.class);
         }
@@ -1690,12 +1731,12 @@ abstract class AbstractProxyIntegrationTest {
         proxy.execute("ERP","GIB",request());
         jdbc.update("INSERT INTO external_service(code,url) SELECT 'MERSIS',url FROM external_service WHERE code='GIB'");
         jdbc.update("UPDATE request_log SET external_service_code='MERSIS'");
-        assertThatThrownBy(() -> editor.find("MERSIS","{\"vkn\":\"123\"}"))
+        assertThatThrownBy(() -> editor.find("ERP","MERSIS","{\"vkn\":\"123\"}"))
             .isInstanceOfSatisfying(ProxyException.class,e -> assertThat(e.getCode()).isEqualTo("CACHE_SERVICE_MISMATCH"));
         assertThatThrownBy(() -> editor.confirm("any","editor"))
             .isInstanceOfSatisfying(ProxyException.class,e -> assertThat(e.getCode()).isEqualTo("DIRECT_CONFIRM_DISABLED"));
     }
-    @Test void submittedChangeNeedsAnotherUserAndPreservesSharedTtlAndAudit() {
+    @Test void submittedChangeNeedsAnotherUserAndPreservesClientTtlAndAudit() {
         proxy.execute("ERP","GIB",request());
         long id=jdbc.queryForObject("SELECT id FROM response_cache",Long.class);
         var before=editor.get(id);
@@ -1717,8 +1758,11 @@ abstract class AbstractProxyIntegrationTest {
         assertThat(after.version()).isEqualTo(before.version()+1);
         assertThat(after.createdAt()).isEqualTo(before.createdAt());
         assertThat(after.ttlSeconds()).isEqualTo(before.ttlSeconds());
-        assertThat(proxy.execute("CRM","GIB",request()).content()).isEqualTo(preview.afterContent());
-        assertThat(calls.get()).isEqualTo(1);
+        assertThat(approved.request().clientCode()).isEqualTo("ERP");
+        assertThat(approved.request().serviceUsageId()).isEqualTo(before.serviceUsageId());
+        assertThat(proxy.execute("ERP","GIB",request()).content()).isEqualTo(preview.afterContent());
+        assertThat(proxy.execute("CRM","GIB",request()).content()).isEqualTo(before.content());
+        assertThat(calls.get()).isEqualTo(2);
         changeRequests.approve(preview.id(),pending.request().version(),"Retry");
         assertThat(editor.get(id).version()).isEqualTo(after.version());
         TestAgentAuthentication.permissions("checker",CACHE_READ,CACHE_UPDATE);
@@ -1945,7 +1989,7 @@ abstract class AbstractProxyIntegrationTest {
         jdbc.update("UPDATE response_cache SET created_at=?",utc(java.time.Instant.now().minusSeconds(120)));
         var expired=editor.get(id);
         assertThat(expired.expired()).isTrue();
-        assertThat(editor.find("GIB","{\"vkn\":\"123\"}").expired()).isTrue();
+        assertThat(editor.find("ERP","GIB","{\"vkn\":\"123\"}").expired()).isTrue();
         assertThat(expired.content()).isEqualTo(before.content());
         assertThatThrownBy(() -> editor.preview(id,0,"{}","Test","editor"))
             .isInstanceOfSatisfying(ProxyException.class,e -> assertThat(e.getCode()).isEqualTo("CACHE_EXPIRED"));

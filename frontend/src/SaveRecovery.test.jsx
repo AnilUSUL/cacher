@@ -5,7 +5,7 @@ import CacheWorkspace from './CacheWorkspace.jsx';
 const permissions = { pages: { cacheOperations: true, aiChat: true, approvals: true }, operations: { read: true, update: true, approve: false, reject: false } };
 const problem = code => Object.assign(new Error(code), { code, status: 409 });
 function setup() {
-  let record = { id: 7, version: 1, serviceCode: 'GIB', content: '{"old":true}' }, preview;
+  let record = { id: 7, version: 1, clientCode: 'ERP', serviceUsageId: 11, serviceCode: 'GIB', content: '{"old":true}' }, preview;
   const backend = async (path, method, body) => {
     if (path === '/conversations') return { id: '11111111-1111-4111-8111-111111111111', domain: 'CACHE' };
     if (path === '/chat') return { message: 'Bulundu.', records: [record] };

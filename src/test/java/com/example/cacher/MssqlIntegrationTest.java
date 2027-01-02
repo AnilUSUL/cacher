@@ -30,7 +30,7 @@ class MssqlIntegrationTest extends AbstractProxyIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT domain FROM agent_conversation WHERE id=?", String.class, conversation.id().toString())).isEqualTo(domain.name());
             if (domain == com.example.cacher.agent.conversation.ConversationDomain.OPERATIONS)
                 assertThat(jdbc.queryForObject("SELECT access_scope FROM agent_conversation WHERE id=?", String.class, conversation.id().toString()))
-                    .isEqualTo("v2:read:true;update:true;approve:true;reject:true");
+                    .isEqualTo("v3:client-cache:read:true;update:true;approve:true;reject:true");
             var turn = conversations.begin(conversation.id(), owner);
             assertThat(turn.history()).isEqualTo("[]");
             conversations.complete(turn, owner, "[{\"role\":\"user\",\"content\":\"Şirket bilgisi\"}]");
@@ -69,7 +69,7 @@ class MssqlIntegrationTest extends AbstractProxyIntegrationTest {
         }
         var result=org.flywaydb.core.Flyway.configure().dataSource(url,db.getUsername(),db.getPassword())
                 .locations("classpath:db/migration").load().migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(11);
+        assertThat(result.migrationsExecuted).isEqualTo(12);
         try (var connection=java.sql.DriverManager.getConnection(url,db.getUsername(),db.getPassword());
                 var statement=connection.createStatement();
                 var row=statement.executeQuery("SELECT * FROM cache_change ORDER BY id DESC")) {
@@ -113,7 +113,7 @@ class MssqlIntegrationTest extends AbstractProxyIntegrationTest {
         migrationJdbc.update("INSERT INTO request_log(query_date,request_content,response_cache_id) SELECT SYSUTCDATETIME(),N'{\"kimlikNo\":\"123\"}',id FROM response_cache");
         var flyway = org.flywaydb.core.Flyway.configure().dataSource(url,db.getUsername(),db.getPassword())
                 .locations("classpath:db/migration").load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(8);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(migrationJdbc.queryForObject("SELECT COUNT(*) FROM cache_wizard_operation", Integer.class)).isZero();
         assertThat(migrationJdbc.queryForObject("SELECT cache_key FROM response_cache", String.class)).isEqualTo("existing");
@@ -146,7 +146,7 @@ class MssqlIntegrationTest extends AbstractProxyIntegrationTest {
                 'APPROVED',7,'a3a24d10-75c0-4244-96be-3469ce73a177','https://identity.example/realms/cacher',SYSUTCDATETIME(),N'İncelendi')
             """);
         var flyway=org.flywaydb.core.Flyway.configure().dataSource(url,db.getUsername(),db.getPassword()).locations("classpath:db/migration").load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         var row=migrationJdbc.queryForMap("SELECT * FROM cache_change WHERE id='historical-decision'");
         assertThat(row.get("reviewer_username")).isNull();
         assertThat(row.get("reviewer_subject")).isEqualTo("a3a24d10-75c0-4244-96be-3469ce73a177");
@@ -181,7 +181,7 @@ class MssqlIntegrationTest extends AbstractProxyIntegrationTest {
             """);
         var before=migrationJdbc.queryForMap("SELECT * FROM agent_conversation WHERE id='retired-conversation'");
         var flyway=org.flywaydb.core.Flyway.configure().dataSource(url,db.getUsername(),db.getPassword()).locations("classpath:db/migration").load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
         var after=migrationJdbc.queryForMap("SELECT * FROM agent_conversation WHERE id='retired-conversation'");
         assertThat(after.get("domain")).isEqualTo("OPERATIONS");
         assertThat(((Number)after.get("version")).longValue()).isEqualTo(4);

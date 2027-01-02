@@ -33,7 +33,7 @@ public class ChangeRequestService {
     public record Summary(String id, long version, Long cacheId, String serviceCode, ChangeStatus status,
             String actor, String actorIssuer, String reason, Instant createdAt, Instant submittedAt,
             Instant expiresAt, Instant reviewedAt, Instant appliedAt, boolean legacyApplied,
-            String actorName, String serviceName, OperationType operationType) {}
+            String actorName, String serviceName, OperationType operationType, String clientCode, Long serviceUsageId) {}
     public record Detail(Summary request, String beforeContent, String afterContent,
             String reviewerSubject, String reviewerIssuer, String reviewerUsername, String reviewComment,
             boolean canSubmit, boolean canApprove, boolean canReject) {}
@@ -185,6 +185,9 @@ public class ChangeRequestService {
             throw stale(change,"Cache sürümü önizlemeden sonra değişmiş. Güncel kaydı yükleyip yeni bir önizleme hazırlayın.");
         if (!cache.getServiceUsage().getExternalService().getId().equals(change.serviceId))
             throw stale(change,"Cache kaydının servis ilişkisi değişmiş. Güncel kaydı yeniden sorgulayın.");
+        if (!java.util.Objects.equals(cache.getServiceUsage().getId(),change.serviceUsageId)
+                || !java.util.Objects.equals(cache.getServiceUsage().getClientSystem().getCode(),change.clientCode))
+            throw stale(change,"Cache kaydının client veya servis kullanım ilişkisi değişmiş. Güncel kaydı yeniden sorgulayın.");
         var usage=usages.findLockedById(cache.getServiceUsage().getId()).orElse(null);
         if (usage==null || !usage.getExternalService().getId().equals(change.serviceId))
             throw stale(change,"Cache kaydının servis kullanım tanımı değişmiş veya silinmiş.");
@@ -206,7 +209,7 @@ public class ChangeRequestService {
         return new Summary(change.id,change.version,change.cacheId,change.serviceCode,effectiveStatus(change),
                 change.actor,change.actorIssuer,change.reason,change.createdAt,change.submittedAt,
                 change.expiresAt,change.reviewedAt,change.appliedAt,change.legacyApplied,
-                change.actorName==null || change.actorName.isBlank() || change.actorName.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}") ? null : change.actorName,change.serviceName,change.operationType);
+                change.actorName==null || change.actorName.isBlank() || change.actorName.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}") ? null : change.actorName,change.serviceName,change.operationType,change.clientCode,change.serviceUsageId);
     }
     private Detail detail(CacheChange change) {
         boolean own=change.ownedBy(authorization.owner());

@@ -28,7 +28,7 @@ public class AgentAuthorization {
                 new Pages(canRead(),canRead(),canUpdate()));
     }
     public String operationsScope() {
-        return "v2:read:"+canRead()+";update:"+canUpdate()+";approve:"+canApprove()+";reject:"+canReject();
+        return "v3:client-cache:read:"+canRead()+";update:"+canUpdate()+";approve:"+canApprove()+";reject:"+canReject();
     }
     public String displayName() {
         var authentication=SecurityContextHolder.getContext().getAuthentication();

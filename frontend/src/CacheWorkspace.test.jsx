@@ -7,7 +7,7 @@ const permissions = { pages: { cacheOperations: true, aiChat: true, approvals: t
 const App = ({ domain = 'CACHE' }) => <CacheWorkspace session={{ username: 'editor' }} api={api} permissions={permissions} domain={domain} />;
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
-const record = { id: 7, version: 2, serviceCode: 'GIB', content: '{"old":true}', ttlSeconds: 600 };
+const record = { id: 7, version: 2, clientCode: 'ERP', serviceUsageId: 11, serviceCode: 'GIB', content: '{"old":true}', ttlSeconds: 600 };
 function mockApi({ failRefresh = false, failSave = false } = {}) {
   let current = { ...record }, pending, reads = 0;
   const fetch = vi.fn(async (url, options) => {

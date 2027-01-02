@@ -1,3 +1,4 @@
+import com.example.cacher.exception.ProxyException;
 import com.example.cacher.service.PatternExpression;
 import com.example.cacher.service.RequestPatternKey;
 import tools.jackson.databind.json.JsonMapper;
@@ -10,8 +11,22 @@ import java.sql.*;
 import java.time.Duration;
 import java.util.*;
 
-/** ./gradlew generateTestData [-PsendTestData=true] [-PtestService=MERSIS] */
+/** ./gradlew seedTestData -PtestService=GIB|MERSIS */
 public class GenerateTestData {
+    record CacheScope(long usageId, String key) {}
+    record ResponseRule(PatternExpression expression, List<List<String>> allowedValues) {}
+    record ExpectedResponse(CacheScope scope, List<ResponseRule> rules) {
+        boolean shouldCache(String content) {
+            if (scope == null) return false;
+            var body = MAPPER.readTree(content);
+            for (var rule : rules) {
+                var actual = rule.expression().values(body, false);
+                if (!rule.allowedValues().isEmpty() && !rule.allowedValues().contains(actual)) return false;
+            }
+            return true;
+        }
+    }
+    record LoggedRequest(long id, Long cacheId) {}
     static final JsonMapper MAPPER = new JsonMapper();
     record Sample(String user, String name, String reference, String service) {
         Sample(String user, String name, String reference) { this(user,name,reference,"MERSIS"); }
@@ -89,15 +104,11 @@ public class GenerateTestData {
         try(Connection db=explicitClients==null || send ? DriverManager.getConnection(
                 env("CACHER_TEST_DB_URL","jdbc:sqlserver://localhost:1433;databaseName=cacher;encrypt=true;trustServerCertificate=true"),
                 env("CACHER_TEST_DB_USERNAME","sa"),env("CACHER_TEST_DB_PASSWORD","Cacher123!")) : null) {
-            List<String> clients=new ArrayList<>();
-            if(explicitClients!=null) clients.addAll(explicitClients);
-            else try(var statement=db.createStatement();var rows=statement.executeQuery("SELECT code FROM client_system ORDER BY code")) {
-                while(rows.next()) clients.add(rows.getString(1));
-            }
+            List<String> clients=explicitClients==null ? clientsForService(db,service) : new ArrayList<>(explicitClients);
             if(clients.isEmpty() || clients.stream().anyMatch(c->c==null || c.isBlank()) || new HashSet<>(clients).size()!=clients.size())
                 throw new IllegalStateException("Client codes must be present and unique");
             if(count<samples.size()*clients.size()) throw new IllegalArgumentException("--count must be at least "+samples.size()*clients.size()+" to cover every body for every client");
-            Map<String,Map<String,String>> expectedKeys=send ? expectedKeys(db,clients,service,samples) : Map.of();
+            var expectations = send ? expectedResponses(db, clients, service, samples) : Map.<String,Map<String,ExpectedResponse>>of();
             Path directory=Path.of("docs","test-requests");Files.createDirectories(directory);
             Path requests=directory.resolve("requests-"+service+".csv");
             String header="sequence,clientCode,serviceCode,scenario,requestContent";
@@ -109,8 +120,9 @@ public class GenerateTestData {
             if(!send) return;
             String base=env("CACHER_TEST_BASE_URL","http://localhost:8080");
             Path results=directory.resolve("results-"+service+"-"+java.time.Instant.now().toString().replace(':','-')+".csv");
-            Map<String,Long> idsByKey=new HashMap<>();Map<Long,String> keysById=new HashMap<>();
-            int hits=0,misses=0;
+            Map<CacheScope,Long> idsByKey=new HashMap<>();Map<Long,CacheScope> keysById=new HashMap<>();
+            long lastLogId = lastLogId(db);
+            int hits=0, misses=0, uncached=0;
             try(var http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
                 var writer=Files.newBufferedWriter(results,StandardCharsets.UTF_8)) {
                 writer.write(header+",httpStatus,cache,responseCacheId\n");
@@ -120,65 +132,179 @@ public class GenerateTestData {
                         .timeout(Duration.ofSeconds(30)).header("Content-Type","application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build();
                     // No retry: a failed request may already have committed a request_log row.
-                    var response=http.send(request,HttpResponse.BodyHandlers.ofString());
+                    HttpResponse<String> response;
+                    try { response=http.send(request,HttpResponse.BodyHandlers.ofString()); }
+                    catch (java.io.IOException ex) {
+                        throw new IllegalStateException("Backend çağrısı tamamlanamadı: "+base+". Backend ve mock servislerin çalıştığını kontrol edin. Otomatik tekrar yapılmadı; önceki çağrılar kaydedilmiş olabilir. Sonuç dosyası: "+results,ex);
+                    }
                     String cache=response.headers().firstValue("X-Cache").orElse("UNKNOWN");
-                    Long id=latestCacheId(db,client,service,body);
-                    String expectedKey=expectedKeys.get(client).get(body);
-                    if(id!=null && response.statusCode()==200) verifyResponseContent(db,id,response.body(),expectedKey,service);
-                    writer.write(row(i,clients,service,samples)+","+response.statusCode()+","+cache+","+(id==null?"":id)+"\n");writer.flush();
-                    if(response.statusCode()!=200 || !(cache.equals("HIT") || cache.equals("MISS")) || id==null)
-                        throw new IllegalStateException("Request "+(i+1)+" failed; see "+results);
-                    Long previous=idsByKey.putIfAbsent(expectedKey,id);String previousKey=keysById.putIfAbsent(id,expectedKey);
-                    if((previous!=null && !previous.equals(id)) || (previousKey!=null && !previousKey.equals(expectedKey)))
-                        throw new IllegalStateException("Cache ID sharing mismatch at request "+(i+1)+"; see "+results);
-                    if(cache.equals("HIT")) hits++;else misses++;
-                    if((i+1)%200==0) System.out.println((i+1)+"/"+count+" HIT="+hits+" MISS="+misses);
+                    var log = latestLog(db, client, service, body, lastLogId);
+                    Long id = log == null ? null : log.cacheId();
+                    writer.write(row(i,clients,service,samples)+","+response.statusCode()+","+cache+","+(id==null?"":id)+"\n");
+                    writer.flush();
+                    String context = "İstek " + (i+1) + " (" + client + " / " + service + "). Sonuç dosyası: " + results;
+                    if (response.statusCode()!=200 || !Set.of("HIT", "MISS").contains(cache)) {
+                        throw new IllegalStateException(context + ". HTTP=" + response.statusCode() + ", X-Cache=" + cache
+                                + ". Backend ve mock servis kayıtlarını kontrol edin.");
+                    }
+                    if (log == null) throw new IllegalStateException(context + ". Yeni request_log kaydı bulunamadı.");
+                    lastLogId = log.id();
+                    var expectation = expectations.get(client).get(body);
+                    if (expectation.shouldCache(response.body())) {
+                        if (id == null) throw new IllegalStateException(context + ". Beklenen response_cache bağlantısı bulunamadı.");
+                        CacheScope scope = expectation.scope();
+                        verifyResponseContent(db, id, response.body(), scope, service);
+                        Long previous = idsByKey.putIfAbsent(scope, id);
+                        CacheScope previousKey = keysById.putIfAbsent(id, scope);
+                        if ((previous != null && !previous.equals(id)) || (previousKey != null && !previousKey.equals(scope))) {
+                            throw new IllegalStateException(context + ". Cache ID, service_usage_id ve anahtar ayrımı beklenenden farklı.");
+                        }
+                        if (cache.equals("HIT")) hits++; else misses++;
+                    } else {
+                        if (id != null || !cache.equals("MISS")) {
+                            throw new IllegalStateException(context + ". Şablonlara göre bu isteğin cache kullanmaması gerekiyor.");
+                        }
+                        uncached++;
+                    }
+                    if ((i+1)%200==0) System.out.println((i+1)+"/"+count+" HIT="+hits+" MISS="+misses+" LOG_ONLY="+uncached);
                 }
             }
-            System.out.println("Verified "+idsByKey.size()+" distinct response_cache IDs; results: "+results);
+            System.out.println(service + ": " + count + " request_log, " + idsByKey.size()
+                    + " farklı response_cache ID doğrulandı. HIT=" + hits + " MISS=" + misses
+                    + " LOG_ONLY=" + uncached + ". Sonuç dosyası: " + results);
         }
     }
     static String row(int i,List<String> clients,String service,List<Sample> samples) {
         int scenario=(i/clients.size())%samples.size();
         return (i+1)+","+csv(clients.get(i%clients.size()))+","+csv(service)+","+(scenario+1)+","+csv(samples.get(scenario).json());
     }
-    static Map<String,Map<String,String>> expectedKeys(Connection db,List<String> clients,String service,List<Sample> samples) throws SQLException {
-        var expected=new LinkedHashMap<String,Map<String,String>>();
-        // Preflight every client/body before the first potentially paid service call.
-        for(String client:clients) {
-            long usageId;
-            try(var query=db.prepareStatement("SELECT u.id,u.retention_interval_duration FROM service_usage u JOIN client_system c ON c.id=u.client_system_id JOIN external_service e ON e.id=u.external_service_id WHERE c.code=? AND e.code=? AND (u.effective_date IS NULL OR u.effective_date<=SYSUTCDATETIME()) AND (u.end_date IS NULL OR u.end_date>SYSUTCDATETIME())")) {
-                query.setString(1,client);query.setString(2,service);
-                try(var rows=query.executeQuery()) {
-                    if(!rows.next()) throw new IllegalStateException("Missing active service_usage: "+client+" / "+service);
-                    usageId=rows.getLong(1);
-                    if(rows.getLong(2)<=0) throw new IllegalStateException("Cache duration must be positive: "+client+" / "+service);
-                    if(rows.next()) throw new IllegalStateException("Multiple active service_usage rows: "+client+" / "+service);
-                }
+    static List<String> clientsForService(Connection db,String service) throws SQLException {
+        var clients=new ArrayList<String>();
+        var skipped=new ArrayList<String>();
+        // A client definition alone does not authorize/use every external service.
+        // Match the runtime's effective/end-date rules, without inventing usage rows.
+        try(var query=db.prepareStatement("""
+                SELECT c.code, CASE WHEN EXISTS (
+                    SELECT 1 FROM service_usage u JOIN external_service e ON e.id=u.external_service_id
+                    WHERE u.client_system_id=c.id AND e.code=?
+                      AND (u.effective_date IS NULL OR u.effective_date<=SYSUTCDATETIME())
+                      AND (u.end_date IS NULL OR u.end_date>SYSUTCDATETIME())
+                ) THEN 1 ELSE 0 END AS available
+                FROM client_system c ORDER BY c.code
+                """)) {
+            query.setString(1,service);
+            try(var rows=query.executeQuery()) {
+                while(rows.next()) (rows.getBoolean(2)?clients:skipped).add(rows.getString(1));
             }
-            var expressions=new ArrayList<PatternExpression>();
-            try(var query=db.prepareStatement("SELECT p.item_path,p.pattern_order FROM request_key_pattern p JOIN cache_definition d ON d.id=p.cache_definition_id WHERE d.service_usage_id=? ORDER BY d.id,p.id")) {
-                query.setLong(1,usageId);
-                try(var rows=query.executeQuery()) {
-                    while(rows.next()) expressions.add(PatternExpression.compile(rows.getNString(1),rows.getObject(2,Integer.class)));
-                }
-            }
-            if(expressions.isEmpty()) throw new IllegalStateException("Missing request_key_pattern: "+client+" / "+service);
-            try(var query=db.prepareStatement("SELECT COUNT(*) FROM response_key_pattern p JOIN cache_definition d ON d.id=p.cache_definition_id WHERE d.service_usage_id=?")) {
-                query.setLong(1,usageId);
-                try(var rows=query.executeQuery()) { rows.next(); if(rows.getInt(1)==0) throw new IllegalStateException("Missing response_key_pattern: "+client+" / "+service); }
-            }
-            var keys=new LinkedHashMap<String,String>();
-            for(Sample sample:samples) {
-                try { keys.put(sample.json(),RequestPatternKey.generate(expressions,MAPPER.readTree(sample.json()))); }
-                catch(RuntimeException ex) { throw new IllegalStateException("Generated request does not match request_key_pattern: "+client+" / "+service,ex); }
-            }
-            expected.put(client,keys);
         }
-        long count=expected.values().stream().flatMap(keys->keys.values().stream()).distinct().count();
-        System.out.println("Request patterns validated for every client; expected distinct cache keys="+count);
+        if(!skipped.isEmpty()) System.out.println(service+" için geçerli Bayatlama tanımı olmadığından atlanan client'lar: "+skipped);
+        if(clients.isEmpty()) throw new IllegalStateException(service+" için geçerli service_usage (Bayatlama) tanımı bulunan client yok. Önce Wizard veya Bayatlama ekranından tanım yapın.");
+        return clients;
+    }
+    static Map<String,Map<String,ExpectedResponse>> expectedResponses(
+            Connection db, List<String> clients, String service, List<Sample> samples) throws SQLException {
+        var expected = new LinkedHashMap<String,Map<String,ExpectedResponse>>();
+        var errors = new ArrayList<String>();
+        // Check the configuration before any calls to the selected service.
+        for (String client : clients) {
+            try {
+                var responses = expectedClientResponses(db, client, service, samples);
+                expected.put(client, responses);
+                long logOnly = responses.values().stream().filter(v -> v.scope() == null).count();
+                if (logOnly > 0) System.out.println(client + " / " + service + ": " + logOnly
+                        + " örnek, eksik şablon veya uyuşmayan istek alanları nedeniyle yalnızca request_log oluşturacak.");
+            } catch (IllegalStateException | ProxyException ex) {
+                errors.add(client + " / " + service + ": " + ex.getMessage());
+            }
+        }
+        if (!errors.isEmpty()) throw new IllegalStateException("Geçersiz test tanımları. Hiçbir servis çağrısı yapılmadı:\n- "
+                + String.join("\n- ", errors));
+        long keyCount = expected.values().stream().flatMap(values -> values.values().stream())
+                .map(ExpectedResponse::scope).filter(Objects::nonNull).distinct().count();
+        System.out.println("Cache için uygun farklı service_usage_id/cache_key çifti: " + keyCount);
         return expected;
     }
+
+    static Map<String,ExpectedResponse> expectedClientResponses(
+            Connection db, String client, String service, List<Sample> samples) throws SQLException {
+        long usageId;
+        long ttl;
+        try (var query = db.prepareStatement("""
+                SELECT u.id, u.retention_interval_duration
+                FROM service_usage u JOIN client_system c ON c.id=u.client_system_id
+                JOIN external_service e ON e.id=u.external_service_id
+                WHERE c.code=? AND e.code=?
+                  AND (u.effective_date IS NULL OR u.effective_date<=SYSUTCDATETIME())
+                  AND (u.end_date IS NULL OR u.end_date>SYSUTCDATETIME())
+                """)) {
+            query.setString(1, client);
+            query.setString(2, service);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("Geçerli Bayatlama tanımı bulunamadı.");
+                usageId = rows.getLong(1);
+                ttl = rows.getLong(2);
+                if (rows.next()) throw new IllegalStateException("Birden fazla geçerli Bayatlama tanımı var.");
+            }
+        }
+        var requests = new ArrayList<PatternRow>();
+        var responses = new ArrayList<PatternRow>();
+        try (var query = db.prepareStatement("""
+                SELECT p.id, p.item_path, p.pattern_order, 0 AS response_pattern
+                FROM request_key_pattern p JOIN cache_definition d ON d.id=p.cache_definition_id
+                WHERE d.service_usage_id=?
+                UNION ALL
+                SELECT p.id, p.item_path, p.pattern_order, 1 AS response_pattern
+                FROM response_key_pattern p JOIN cache_definition d ON d.id=p.cache_definition_id
+                WHERE d.service_usage_id=?
+                ORDER BY response_pattern, id
+                """)) {
+            query.setLong(1, usageId);
+            query.setLong(2, usageId);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    var row = new PatternRow(rows.getLong(1), rows.getNString(2), rows.getObject(3, Integer.class));
+                    (rows.getBoolean(4) ? responses : requests).add(row);
+                }
+            }
+        }
+        var expected = new LinkedHashMap<String,ExpectedResponse>();
+        if (requests.isEmpty() || responses.isEmpty()) {
+            for (var sample : samples) expected.put(sample.json(), new ExpectedResponse(null, List.of()));
+            return expected;
+        }
+        var expressions = requests.stream().map(PatternRow::compile).toList();
+        var rules = new ArrayList<ResponseRule>();
+        try (var query = db.prepareStatement("SELECT item_path_value FROM response_item_path_value WHERE response_key_pattern=? ORDER BY id")) {
+            for (var response : responses) {
+                var expression = response.compile();
+                var allowed = new ArrayList<List<String>>();
+                query.setLong(1, response.id());
+                try (var rows = query.executeQuery()) {
+                    while (rows.next()) allowed.add(expression.expectedValues(rows.getNString(1)));
+                }
+                rules.add(new ResponseRule(expression, List.copyOf(allowed)));
+            }
+        }
+        var compiledRules = List.copyOf(rules);
+        for (var sample : samples) {
+            String body = sample.json();
+            CacheScope scope;
+            try {
+                scope = new CacheScope(usageId, RequestPatternKey.generate(expressions, MAPPER.readTree(body)));
+            } catch (ProxyException ex) {
+                if (!ex.getCode().equals("REQUEST_PATTERN_MISMATCH")) throw ex;
+                scope = null;
+            }
+            if (scope != null && ttl <= 0) throw new IllegalStateException("Cache süresi pozitif olmalı.");
+            expected.put(body, new ExpectedResponse(scope, compiledRules));
+        }
+        return expected;
+    }
+
+    record PatternRow(long id, String path, Integer order) {
+        PatternExpression compile() { return PatternExpression.compile(path, order); }
+    }
+
     static void testPatternKeys() {
         var gib=MAPPER.readTree(samples("GIB",100).getFirst().json());
         var mersis=MAPPER.readTree(samples().getFirst().json());
@@ -195,21 +321,38 @@ public class GenerateTestData {
             catch(com.example.cacher.exception.ProxyException expected) { }
         }
     }
-    static void verifyResponseContent(Connection db,long id,String response,String expectedKey,String service) throws SQLException {
-        try(var query=db.prepareStatement("SELECT r.response_content,r.cache_key,e.code FROM response_cache r JOIN service_usage u ON u.id=r.service_usage_id JOIN external_service e ON e.id=u.external_service_id WHERE r.id=?")) {
+    static void verifyResponseContent(Connection db,long id,String response,CacheScope scope,String service) throws SQLException {
+        try(var query=db.prepareStatement("SELECT r.response_content,r.cache_key,e.code,r.service_usage_id FROM response_cache r JOIN service_usage u ON u.id=r.service_usage_id JOIN external_service e ON e.id=u.external_service_id WHERE r.id=?")) {
             query.setLong(1,id);
             try(var rows=query.executeQuery()) {
                 if(!rows.next() || response.isBlank() || !response.equals(rows.getNString(1)))
                     throw new IllegalStateException("Response content is missing or differs from HTTP response for cache "+id);
-                if(!expectedKey.equals(rows.getNString(2)) || !service.equals(rows.getString(3)))
-                    throw new IllegalStateException("Stored cache key or service differs from request_key_pattern for cache "+id+". Restart the backend with the current code and check pattern definitions.");
+                if(!scope.key().equals(rows.getNString(2)) || !service.equals(rows.getString(3)) || scope.usageId()!=rows.getLong(4))
+                    throw new IllegalStateException("Stored cache key, service or usage differs from request_key_pattern for cache "+id+". Restart the backend with the current code and check pattern definitions.");
             }
         }
     }
-    static Long latestCacheId(Connection db,String client,String service,String body) throws SQLException {
-        try(var query=db.prepareStatement("SELECT TOP (1) response_cache_id FROM request_log WHERE client_system_code=? AND external_service_code=? AND request_content=? ORDER BY query_date DESC,id DESC")) {
-            query.setString(1,client);query.setString(2,service);query.setNString(3,body);
-            try(var rows=query.executeQuery()) {if(!rows.next()) return null;long id=rows.getLong(1);return rows.wasNull()?null:id;}
+    static long lastLogId(Connection db) throws SQLException {
+        try (var statement = db.createStatement();
+             var rows = statement.executeQuery("SELECT COALESCE(MAX(id), 0) FROM request_log")) {
+            rows.next();
+            return rows.getLong(1);
+        }
+    }
+
+    static LoggedRequest latestLog(Connection db, String client, String service, String body, long afterId) throws SQLException {
+        try (var query = db.prepareStatement("""
+                SELECT TOP (1) id, response_cache_id FROM request_log
+                WHERE client_system_code=? AND external_service_code=? AND request_content=? AND id>?
+                ORDER BY query_date DESC,id DESC
+                """)) {
+            query.setString(1, client);
+            query.setString(2, service);
+            query.setNString(3, body);
+            query.setLong(4, afterId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? new LoggedRequest(rows.getLong(1), rows.getObject(2, Long.class)) : null;
+            }
         }
     }
 }

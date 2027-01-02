@@ -18,7 +18,7 @@ Sidebar → **Wizard** üzerinden uçtan uca cache tanımı hazırlanır:
 - **Geri al** mevcut satırın bekleyen güncellemesini iptal eder ve veritabanından alınan halini geri getirir; satır ve seçim korunur. Yeni hazırlanan şablon düzenlenebilir; satırı kaldıran bir işlem sunulmaz.
 - Birden çok satırda işlem hazırlanabilir; her adımda en fazla 100 bekleyen işlem vardır. Filtre/sayfa değiştirildiğinde ve liste yenilendiğinde taslaklar, ilk alınan sürümleriyle korunur. Taslak satırlar listenin başında gösterilir.
 
-Düzenlenmemiş mevcut tanımlar değişmeden kullanılır. Yeni şablon yalnızca tanım yoksa oluşturulur. Yeni şablonlarda `pattern_order=1` kullanılır; mevcut şablonun diğer ayarları korunur. Bayatlama süresinin değişmesi mevcut ortak cache kayıtlarının geçerliliğini de etkiler.
+Düzenlenmemiş mevcut tanımlar değişmeden kullanılır. Yeni şablon yalnızca tanım yoksa oluşturulur. Yeni şablonlarda `pattern_order=1` kullanılır; mevcut şablonun diğer ayarları korunur. Bayatlama süresinin değişmesi bu kullanıma bağlı cache kayıtlarının geçerliliğini de etkiler.
 
 Üst adımda farklı bir Client/servis seçilirse bağımlı bayatlama ve şablon seçimleri temizlenir; farklı bayatlama seçilirse şablon seçimleri temizlenir. Bağımlı adımlarda bekleyen tablo işlemleri varsa temizlenmeden önce kullanıcıdan onay istenir. Aynı seçili satırın alanlarını düzenlemek alt seçimleri bozmaz. Yeni Client/servis tanımı seçildiğinde bağlı adımlar yeni tanım olarak hazırlanır. Yeni bayatlama tanımında da İstek ve Yanıt adımları yeni tanım olarak hazırlanır. Listeler 25 kayıtlık sayfalarla sunulur. Client/servis listelerinde Code filtresi vardır; diğer listeler seçilen Client/servise göre otomatik filtrelenir.
 

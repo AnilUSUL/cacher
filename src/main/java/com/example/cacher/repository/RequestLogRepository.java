@@ -4,7 +4,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 public interface RequestLogRepository extends JpaRepository<RequestLog, RequestLogId> {
-    Slice<RequestLog> findByExternalServiceCodeOrderByQueryDateDescIdDesc(String externalServiceCode, Pageable pageable);
+    Slice<RequestLog> findByClientSystemCodeAndExternalServiceCodeOrderByQueryDateDescIdDesc(
+            String clientSystemCode, String externalServiceCode, Pageable pageable);
 
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query("""

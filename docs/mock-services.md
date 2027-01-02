@@ -27,7 +27,7 @@ curl http://localhost:9090/mersis/query \
 
 Yanıtta `serviceCode`, `mock: true`, `success: true`, örnek şirket bilgisi `result` bulunur. GİB ayrıca gövdeyi `request` alanında döndürür; MERSIS istek alanlarını doğrudan `result` içinde döndürür. Önceki Python mock’una ait `reference` alanı kaldırılmıştır. GİB gelen gövdeyi yansıtır; MERSIS aşağıda açıklanan üç alanı sabit sırayla döndürür. Bunlar resmi GİB/MERSİS sözleşmeleri değildir; cache akışını denemek için örnek JSON yanıtlarıdır. Geçersiz JSON 400, bilinmeyen endpoint 404 döner. GİB için nesne veya dizi JSON; MERSIS için aşağıdaki üç alanlı nesneyi gönderin.
 
-Uygulama üzerinden ortak cache denemesi:
+Uygulama üzerinden client bazlı cache denemesi:
 
 ```bash
 curl -i http://localhost:8080/api/v1/service-calls/ERP/GIB \
@@ -38,7 +38,7 @@ curl -i http://localhost:8080/api/v1/service-calls/CRM/GIB \
   -H 'Content-Type: application/json' -d '{"vkn":"9876543210"}'
 ```
 
-Yeni body için sırasıyla `X-Cache: MISS`, `HIT`, `MISS` beklenir. Önceden cache’e alınmış body ilk çağrıda da HIT dönebilir. Gelen dış çağrıları `docker compose logs mock-services` ile görebilirsiniz; HIT için mock’a POST ulaşmaz.
+Yeni body için sırasıyla `X-Cache: MISS`, `MISS`, `MISS` beklenir. Önceden cache’e alınmış body ilk çağrıda da HIT dönebilir. Gelen dış çağrıları `docker compose logs mock-services` ile görebilirsiniz; HIT için mock’a POST ulaşmaz.
 
 Sağlık kontrolü: `curl http://localhost:9090/health`. Durdurma: `docker compose stop mock-services`.
 

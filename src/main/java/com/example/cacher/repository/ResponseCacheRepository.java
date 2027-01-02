@@ -4,12 +4,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 public interface ResponseCacheRepository extends JpaRepository<ResponseCache, Long> {
     boolean existsByServiceUsageId(Long usageId);
-    java.util.List<ResponseCache> findByCacheKeyAndServiceUsageExternalServiceId(
-            String key, Long externalServiceId);
+    java.util.List<ResponseCache> findByCacheKeyAndServiceUsageId(String key, Long serviceUsageId);
 
-    default Optional<ResponseCache> findExactKey(String key, Long externalServiceId) {
+    default Optional<ResponseCache> findExactKey(String key, Long serviceUsageId) {
         // SQL Server equality may ignore trailing spaces even with a binary collation.
-        var matches = findByCacheKeyAndServiceUsageExternalServiceId(key, externalServiceId)
+        var matches = findByCacheKeyAndServiceUsageId(key, serviceUsageId)
                 .stream().filter(entry -> key.equals(entry.getCacheKey())).toList();
         if (matches.size() > 1) throw new org.springframework.dao.IncorrectResultSizeDataAccessException(1, matches.size());
         return matches.stream().findFirst();

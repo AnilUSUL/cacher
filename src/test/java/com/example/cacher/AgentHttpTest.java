@@ -383,14 +383,14 @@ class AgentHttpTest {
 
     @Test void directLookupRequiresAuthenticationPermissionsAndAValidBodyWithoutCallingModel() throws Exception {
         String reader=oidc.token("reader",CACHE_READ);
-        String body=mapper.createObjectNode().put("serviceCode","GIB").put("requestContent","{}").toString();
+        String body=mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent","{}").toString();
         assertThat(post("/cache/search","invalid",body).statusCode()).isEqualTo(401);
         assertThat(get("/services",null).statusCode()).isEqualTo(401);
         assertThat(post("/cache/search",oidc.token("none"),body).statusCode()).isEqualTo(403);
         assertThat(post("/cache/search",oidc.token("update-only",CACHE_UPDATE),body).statusCode()).isEqualTo(403);
         assertThat(post("/cache/search",reader,body.replace("GIB","MERSIS")).statusCode()).isEqualTo(404);
         for (String invalid : List.of("{broken", "null", "{} {}", "x".repeat(100001))) {
-            var request=mapper.createObjectNode().put("serviceCode","GIB").put("requestContent",invalid).toString();
+            var request=mapper.createObjectNode().put("clientCode","ERP").put("serviceCode","GIB").put("requestContent",invalid).toString();
             assertThat(post("/cache/search",reader,request).statusCode()).isEqualTo(400);
         }
         assertThat(post("/cache/search",reader,"{}").statusCode()).isEqualTo(400);

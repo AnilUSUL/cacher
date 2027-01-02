@@ -167,7 +167,7 @@ function NewDefinition({ index, value, onChange }) {
       {field('cacheSeconds', 'Cache Süresi (saniye)', { required: true, type: 'number', min: 0, max: 3153600000, step: 1 })}
       {field('connectTimeout', 'Connection Timeout', { type: 'number', min: 0, max: 2147483647, step: 1 })}
       {field('socketTimeout', 'Socket Timeout', { type: 'number', min: 0, max: 2147483647, step: 1 })}
-      <p className="hint">Cache süresi 0 ise cache kullanılmaz. Boş timeout alanları uygulamanın varsayılan ayarlarını kullanır. Süre değişiklikleri bu tanıma bağlı mevcut ortak cache kayıtlarının geçerliliğini de etkiler.</p>
+      <p className="hint">Cache süresi 0 ise cache kullanılmaz. Boş timeout alanları uygulamanın varsayılan ayarlarını kullanır. Süre değişiklikleri bu tanıma bağlı bu kullanıma bağlı cache kayıtlarının geçerliliğini de etkiler.</p>
     </>}
     {index >= 3 && <>{field('itemPath', 'Item Path', { required: true, maxLength: 2048, placeholder: index === 3 ? 'kimlikTipi + kimlikNo' : 'islemSonucu' })}
       <p className="hint">Alanları + ile birleştirin. Yeni şablonda alanların yazılış sırası kullanılır. {index === 3 ? 'Request değerleri | ile birleştirilerek cache key oluşturulur.' : 'Her değer satırı alternatif bir eşleşmedir. Birden fazla alanın değerlerini aynı sırada | ile ayırın.'}</p></>}

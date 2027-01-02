@@ -95,7 +95,7 @@ function Requests({ api, session, rights, visible = true, paused = false, onCach
     const state = value.request.status;
     setNotice({ type: ['APPROVED', 'PENDING_APPROVAL'].includes(state) ? 'success' : 'info',
       title: recovered ? 'Talep durumu doğrulandı' : kind === 'submit' ? 'Talep onaya gönderildi' : kind === 'approve' ? 'Değişiklik onaylandı' : 'Talep reddedildi',
-      message: definitionRequest(value.request) ? (state === 'APPROVED' ? 'Tanım değişiklikleri onaylandı ve uygulandı.' : state === 'PENDING_APPROVAL' ? 'Tanım talebi onay bekliyor. Tanımlar henüz değiştirilmedi.' : 'Talep reddedildi veya sonuçlandı; tanımlara değişiklik uygulanmadı.') : state === 'APPROVED' ? 'Onaylanan içerik ortak cache kaydına uygulandı. Mevcut cache süresi korundu.'
+      message: definitionRequest(value.request) ? (state === 'APPROVED' ? 'Tanım değişiklikleri onaylandı ve uygulandı.' : state === 'PENDING_APPROVAL' ? 'Tanım talebi onay bekliyor. Tanımlar henüz değiştirilmedi.' : 'Talep reddedildi veya sonuçlandı; tanımlara değişiklik uygulanmadı.') : state === 'APPROVED' ? 'Onaylanan içerik ilgili client’ın cache kaydına uygulandı. Mevcut cache süresi korundu.'
         : state === 'PENDING_APPROVAL' ? 'Talep onay bekliyor. Cache henüz değiştirilmedi.'
           : `Talep durumu: ${changeStatuses[state]}. Bu işlem cache içeriğini değiştirmedi.` });
     if (state === 'APPROVED') onCacheChanged?.();
@@ -213,7 +213,8 @@ function Requests({ api, session, rights, visible = true, paused = false, onCach
     {detail && <section className="panel request-detail" aria-labelledby="request-detail-heading">
       <h2 id="request-detail-heading" tabIndex={-1} ref={heading}>Talep detayı · {definitionRequest(detail.request) ? operationTypes[detail.request.operationType] : `Kayıt #${detail.request.cacheId}`}</h2>
       <p><span className={`request-status status-${detail.request.status.toLowerCase()}`}>{changeStatuses[detail.request.status]}</span> {detail.request.serviceCode} · Talep {detail.request.id}</p>
-      <dl className="request-metadata"><div><dt>Gerekçe</dt><dd>{detail.request.reason}</dd></div><div><dt>Talep sahibi</dt><dd>{detail.request.actorName || 'İsim bilgisi bulunamadı'}</dd></div>
+      <dl className="request-metadata">
+        {detail.request.clientCode && <div><dt>Client</dt><dd>{detail.request.clientCode}</dd></div>}<div><dt>Gerekçe</dt><dd>{detail.request.reason}</dd></div><div><dt>Talep sahibi</dt><dd>{detail.request.actorName || 'İsim bilgisi bulunamadı'}</dd></div>
         <div><dt>Gönderim</dt><dd>{date(detail.request.submittedAt)}</dd></div><div><dt>Geçerlilik sonu</dt><dd>{date(detail.request.expiresAt)}</dd></div>
         {detail.request.reviewedAt && <div><dt>Karar zamanı</dt><dd>{date(detail.request.reviewedAt)}</dd></div>}
         {detail.reviewerSubject && <div><dt>Kararı veren</dt><dd>{typeof detail.reviewerUsername === 'string' && detail.reviewerUsername.trim() ? detail.reviewerUsername.trim() : 'Kullanıcı adı bilgisi bulunamadı'}</dd></div>}
@@ -225,7 +226,7 @@ function Requests({ api, session, rights, visible = true, paused = false, onCach
       {own && detail.request.status === 'PENDING_APPROVAL' && <p className="preview-notice">Kendi talebinize karar veremezsiniz. Farklı bir yetkili kullanıcının değerlendirmesi bekleniyor.</p>}
       {expired && ['DRAFT', 'PENDING_APPROVAL'].includes(detail.request.status) && <p role="status">Talebin süresi doldu. Güncel bilgilerle yeni bir talep hazırlayın.</p>}
       {(canApprove || canReject) && <><label htmlFor="review-comment">Karar açıklaması (red için zorunlu)</label><textarea id="review-comment" rows={3} maxLength={1000} disabled={locked} value={comment} onChange={e => setComment(e.target.value)} />
-        <p className="hint">{definitionRequest(detail.request) ? "Onaylandığında tanım değişiklikleri uygulanır. Güncel kayıtlar ve ilişkiler yeniden kontrol edilir." : "Onaylanan içerik ortak cache’i kullanan tüm istemcilere yansır. Cache süresi yeniden başlamaz."}</p>
+        <p className="hint">{definitionRequest(detail.request) ? "Onaylandığında tanım değişiklikleri uygulanır. Güncel kayıtlar ve ilişkiler yeniden kontrol edilir." : "Onaylanan içerik yalnızca talepteki client’ın cache kaydına yansır. Diğer client’lar etkilenmez. Cache süresi yeniden başlamaz."}</p>
         <div className="decision-actions">{canApprove && <button disabled={locked} onClick={() => decide('approve')}>Değişikliği onayla</button>}
           {canReject && <button className="danger" disabled={locked} onClick={() => decide('reject')}>Talebi reddet</button>}</div></>}
       {canSubmit && <button disabled={locked} onClick={() => decide('submit')}>Talebi onaya gönder</button>}

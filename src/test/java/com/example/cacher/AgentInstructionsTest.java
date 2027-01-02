@@ -35,7 +35,7 @@ class AgentInstructionsTest {
             new ClassPathResource("agent/skills/cache-update/SKILL.md"));
         assertThat(instructions.content()).contains(
             "Yalnızca `list_services` ve `find_cache` araçlarını kullan.",
-            "Her arama için servis kodu ve tam request JSON gerekir.",
+            "Her arama için client kodu, servis kodu ve tam request JSON gerekir.",
             "Response alanlarına özel varsayılan değer veya örnek liste elemanı ekleme.");
     }
 

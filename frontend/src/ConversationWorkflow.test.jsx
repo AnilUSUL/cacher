@@ -18,8 +18,9 @@ function setup() {
   const backend = async (url, options) => {
     if (url.endsWith('/session')) return reply(session);
     if (url.endsWith('/permissions')) return reply(permissions);
+    if (url.endsWith('/client-codes')) return reply(['ERP', 'CRM']);
     if (url.endsWith('/services')) return reply(['GIB', 'MERSIS']);
-    if (url.endsWith('/cache/search')) return reply({ id: 7, version: 1, serviceCode: 'GIB', content: '{"old":true}' });
+    if (url.endsWith('/cache/search')) return reply({ id: 7, version: 1, clientCode: 'ERP', serviceUsageId: 11, serviceCode: 'GIB', content: '{"old":true}' });
     if (url.endsWith('/conversations')) {
       const domain = JSON.parse(options.body).domain; const id = uuid(++sequence); conversations.set(id, domain);
       return reply({ id, domain }, 201);
@@ -28,9 +29,9 @@ function setup() {
     if (url.endsWith('/chat')) {
       const body = JSON.parse(options.body), domain = conversations.get(body.conversationId);
       const id = body.message.includes('mersis') ? 8 : 7;
-      return reply({ message: `${domain} yanıtı: ${body.message}`, records: [{ id, serviceCode: id === 7 ? 'GIB' : 'MERSIS' }], recordActions: { [id]: 'UPDATE' } });
+      return reply({ message: `${domain} yanıtı: ${body.message}`, records: [{ id, clientCode: 'ERP', serviceUsageId: 11, serviceCode: id === 7 ? 'GIB' : 'MERSIS' }], recordActions: { [id]: 'UPDATE' } });
     }
-    if (url.endsWith('/cache/7')) return reply({ id: 7, version: 1, serviceCode: 'GIB', content: '{"old":true}' });
+    if (url.endsWith('/cache/7')) return reply({ id: 7, version: 1, clientCode: 'ERP', serviceUsageId: 11, serviceCode: 'GIB', content: '{"old":true}' });
     throw new Error(`Unexpected API ${url}`);
   };
   const fetch = vi.fn(backend); vi.stubGlobal('fetch', fetch);
@@ -85,6 +86,7 @@ describe('Conversation lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Okuma/Güncelleme' }));
     expect(screen.queryByLabelText('Agent’a mesajınız')).not.toBeInTheDocument();
     await screen.findByRole('option', { name: 'GIB' });
+    fireEvent.change(screen.getByLabelText('Client', { exact: true }), { target: { value: 'ERP' } });
     fireEvent.change(screen.getByLabelText('Servis'), { target: { value: 'GIB' } });
     fireEvent.change(screen.getByLabelText('Request body (JSON)'), { target: { value: '{"kimlikNo":"12300098706"}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydı sorgula' }));

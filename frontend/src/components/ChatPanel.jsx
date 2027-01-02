@@ -24,6 +24,6 @@ export default function ChatPanel({ messages, records, message, setMessage, disa
       <button type="submit" disabled={disabled || conversationInvalid || !message.trim()}>Gönder</button>
     </form>
     <details className="help-details"><summary>Veriler nasıl kullanılıyor?</summary><p className="hint">Sohbet metni model sağlayıcısına gönderilir. Kaydı seçtikten sonra yeni response’u düzenleme adımında girin; bu içerik modele gönderilmez.</p></details>
-    <div id="records">{records.map(record => <button key={record.id} disabled={disabled} onClick={() => onSelect(record.id)}>{record.serviceCode} · Kayıt #{record.id} — {canEditRecord(record) ? 'düzenlemek' : 'görüntülemek'} için seç <span className="record-arrow" aria-hidden="true">→</span></button>)}</div>
+    <div id="records">{records.map(record => <button key={record.id} disabled={disabled} onClick={() => onSelect(record.id)}>{record.clientCode} · {record.serviceCode} · Kayıt #{record.id} — {canEditRecord(record) ? 'düzenlemek' : 'görüntülemek'} için seç <span className="record-arrow" aria-hidden="true">→</span></button>)}</div>
   </section>;
 }

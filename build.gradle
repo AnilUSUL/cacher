@@ -18,7 +18,7 @@ sourceSets {
 }
 tasks.register('generateTestData', JavaExec) {
     group = 'application'
-    description = 'Generates GIB or MERSIS requests for all database clients; optionally sends them.'
+    description = 'Generates GIB or MERSIS requests for clients with an effective service usage; optionally sends them.'
     classpath = sourceSets.testDataGenerator.runtimeClasspath + configurations.runtimeClasspath
     mainClass = 'GenerateTestData'
     args '--service', providers.gradleProperty('testService').getOrElse('MERSIS')
@@ -27,7 +27,7 @@ tasks.register('generateTestData', JavaExec) {
 }
 tasks.register('seedGibTestData', JavaExec) {
     group = 'application'
-    description = 'Sends GIB test requests for every client and verifies shared cache records.'
+    description = 'Sends GIB test requests for configured clients and verifies client-isolated cache records.'
     classpath = sourceSets.testDataGenerator.runtimeClasspath + sourceSets.main.output + configurations.runtimeClasspath
     mainClass = 'GenerateTestData'
     args '--service', 'GIB', '--count', providers.gradleProperty('testCount').getOrElse('2000'), '--send'
@@ -36,7 +36,7 @@ tasks.register('seedGibTestData', JavaExec) {
 }
 tasks.register('seedMersisTestData', JavaExec) {
     group = 'application'
-    description = 'Sends MERSIS test requests for every client and verifies shared cache records.'
+    description = 'Sends MERSIS test requests for configured clients and verifies client-isolated cache records.'
     classpath = sourceSets.testDataGenerator.runtimeClasspath + configurations.runtimeClasspath
     mainClass = 'GenerateTestData'
     args '--service', 'MERSIS', '--count', providers.gradleProperty('testCount').getOrElse('2000'), '--send'

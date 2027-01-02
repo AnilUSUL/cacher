@@ -24,15 +24,17 @@ public class CacheEditorService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final AgentAuthorization authorization;
+    private final ClientSystemRepository clients;
     public CacheEditorService(ResponseCacheRepository caches, ExternalServiceRepository services,
             ServiceUsageRepository usages, CacheChangeRepository changes, RequestLogRepository logs, CacheKeyService keys, ObjectMapper mapper, Clock clock,
-            AgentAuthorization authorization) {
+            AgentAuthorization authorization, ClientSystemRepository clients) {
         this.caches=caches; this.services=services; this.usages=usages; this.changes=changes;
         this.logs=logs; this.keys=keys; this.mapper=mapper; this.clock=clock;
         this.authorization=authorization;
+        this.clients=clients;
     }
     public record CacheView(long id, long version, String serviceCode, String content, String contentType,
-                            Instant createdAt, Long ttlSeconds, boolean expired) {}
+                            Instant createdAt, Long ttlSeconds, boolean expired, String clientCode, long serviceUsageId) {}
     public record Preview(String id, long cacheId, String actor, String reason, String beforeContent,
                           String afterContent, Instant expiresAt, Instant appliedAt) {}
 
@@ -40,9 +42,12 @@ public class CacheEditorService {
     public List<String> serviceCodes() { authorization.requireRead(); return services.findAll().stream().map(s -> s.getCode()).filter(code -> code != null && !code.isBlank()).sorted().toList(); }
 
     @Transactional(readOnly=true)
-    public CacheView find(String serviceCode, String requestContent) {
-        if (serviceCode == null || serviceCode.isBlank() || requestContent == null || requestContent.isBlank() || requestContent.length()>100_000)
-            throw error(HttpStatus.BAD_REQUEST, "INVALID_LOOKUP", "Servis kodu ve tam request content (en fazla 100.000 karakter JSON) gerekli.");
+    public List<String> clientCodes() { authorization.requireRead(); return clients.findAll().stream().map(c -> c.getCode()).filter(code -> code != null && !code.isBlank()).sorted().toList(); }
+
+    @Transactional(readOnly=true)
+    public CacheView find(String clientCode, String serviceCode, String requestContent) {
+        if (clientCode == null || clientCode.isBlank() || serviceCode == null || serviceCode.isBlank() || requestContent == null || requestContent.isBlank() || requestContent.length()>100_000)
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_LOOKUP", "Client kodu, servis kodu ve tam request content (en fazla 100.000 karakter JSON) gerekli.");
         authorization.requireRead();
         String expected;
         try {
@@ -52,21 +57,24 @@ public class CacheEditorService {
         } catch (IllegalArgumentException | tools.jackson.core.JacksonException e) {
             throw error(HttpStatus.BAD_REQUEST,"INVALID_LOOKUP","Request content tek ve geçerli, null olmayan bir JSON olmalı.");
         }
-        return findLatest(serviceCode, content -> matchesContent(content, expected));
+        var client=clients.findByCode(clientCode).orElseThrow(() -> error(HttpStatus.NOT_FOUND,"CLIENT_NOT_FOUND","Client bulunamadı."));
+        return findLatest(client.getCode(), serviceCode, content -> matchesContent(content, expected));
     }
 
-    private CacheView findLatest(String serviceCode, java.util.function.Predicate<String> matches) {
+    private CacheView findLatest(String clientCode, String serviceCode, java.util.function.Predicate<String> matches) {
         var service = services.findByCode(serviceCode).orElseThrow(() -> error(HttpStatus.NOT_FOUND,"SERVICE_NOT_FOUND","Servis bulunamadı."));
         // Bound each fetch while preserving newest-first ordering across pages.
         org.springframework.data.domain.Pageable page=PageRequest.of(0,100);
         while (true) {
-            var slice=logs.findByExternalServiceCodeOrderByQueryDateDescIdDesc(service.getCode(),page);
+            var slice=logs.findByClientSystemCodeAndExternalServiceCodeOrderByQueryDateDescIdDesc(clientCode,service.getCode(),page);
             for (var log:slice) {
                 if (!matches.test(log.getRequestContent())) continue;
                 var cache=log.getResponseCache();
                 if (cache==null) throw error(HttpStatus.NOT_FOUND,"CACHE_NOT_FOUND","En güncel istek kaydına bağlı cache bulunamadı veya temizlenmiş.");
-                if (!serviceCode.equals(cache.getServiceUsage().getExternalService().getCode()))
+                if (!service.getCode().equals(cache.getServiceUsage().getExternalService().getCode()))
                     throw error(HttpStatus.CONFLICT,"CACHE_SERVICE_MISMATCH","İstek kaydının cache bağlantısı farklı bir servise ait.");
+                if (!clientCode.equals(cache.getServiceUsage().getClientSystem().getCode()))
+                    throw error(HttpStatus.CONFLICT,"CACHE_CLIENT_MISMATCH","İstek kaydının cache bağlantısı farklı bir client'a ait.");
                 return view(cache);
             }
             if (!slice.hasNext()) break;
@@ -101,6 +109,8 @@ public class CacheEditorService {
         var change = new CacheChange();
         change.id = UUID.randomUUID().toString(); change.cacheId=cacheId; change.cacheVersion=expectedVersion;
         change.serviceId=cache.getServiceUsage().getExternalService().getId(); change.actor=owner.subject(); change.actorIssuer=owner.issuer(); change.reason=reason;
+        change.serviceUsageId=cache.getServiceUsage().getId();
+        change.clientCode=cache.getServiceUsage().getClientSystem().getCode();
         change.beforeContent=cache.getResponseContent(); change.afterContent=newResponse;
         change.beforeContentType=cache.getContentType(); change.createdAt=clock.instant();
         change.expiresAt=change.createdAt.plusSeconds(900);
@@ -116,7 +126,7 @@ public class CacheEditorService {
         throw error(HttpStatus.GONE,"DIRECT_CONFIRM_DISABLED","Doğrudan kaydetme kapatıldı. Değişiklik talebini onaya gönderin.");
     }
     private ResponseCache load(long id) { return caches.findById(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND,"CACHE_NOT_FOUND","Cache kaydı bulunamadı veya temizlenmiş.")); }
-    private CacheView view(ResponseCache c) { authorization.requireRead(); return new CacheView(c.getId(),c.getVersion(),c.getServiceUsage().getExternalService().getCode(),c.getResponseContent(),c.getContentType(),c.getCreatedAt(),c.getServiceUsage().getRetentionIntervalDuration(),CacheValidity.expired(c,clock.instant())); }
+    private CacheView view(ResponseCache c) { authorization.requireRead(); return new CacheView(c.getId(),c.getVersion(),c.getServiceUsage().getExternalService().getCode(),c.getResponseContent(),c.getContentType(),c.getCreatedAt(),c.getServiceUsage().getRetentionIntervalDuration(),CacheValidity.expired(c,clock.instant()),c.getServiceUsage().getClientSystem().getCode(),c.getServiceUsage().getId()); }
     private Preview previewView(CacheChange c) { return new Preview(c.id,c.cacheId,c.actor,c.reason,c.beforeContent,c.afterContent,c.expiresAt,c.appliedAt); }
     private void checkVersion(ResponseCache c, long version) { if (c.getVersion()!=version) throw error(HttpStatus.CONFLICT,"CACHE_CHANGED","Kayıt değişti; güncel içeriği okuyup yeniden önizleyin."); }
     private ProxyException error(HttpStatus status, String code, String message) { return new ProxyException(status,code,message); }

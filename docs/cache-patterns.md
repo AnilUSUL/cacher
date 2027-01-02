@@ -74,9 +74,9 @@ Karşılaştırma tam ve büyük/küçük harfe duyarlıdır; değerlerdeki boş
 
 HTTP 200 dışındaki yanıtların mevcut işlenişi değişmez. Her iki pattern tanımı bulunduğunda süresi geçerli cache kayıtları da güncel response kurallarına göre kontrol edilir; uygun değilse dış servis çağrılır. Başarısız/eşleşmeyen yenileme eski cache içeriğini, sürümünü ve oluşturulma zamanını değiştirmez, yeni logu eski cache’e bağlamaz. Tanımların kaldırılması eski cache kayıtlarını silmez; yalnızca bu kullanım üzerinden okunmalarını ve yenilenmelerini engeller.
 
-## Birden fazla tanım ve ortak cache
+## Birden fazla tanım ve client bazlı cache
 
-Bir kullanımın tüm cache tanımlarındaki request alanları anahtara katılır; tüm response pattern’leri kontrol edilir. Birden fazla request pattern ifadesi varsa ifadeler etkin alan yollarına göre sabit sıralanır; eşdeğer ifadeler bir kez kullanılır, her ifadenin kendi 0/1 kuralı korunur. Değerler tek bir `|` birleşiminde toplanır. Satır ID’leri, alan adları ve client kodu anahtara eklenmez. Aynı dış serviste aynı birleşimi üreten istemciler cache’i paylaşır; servis için birbiriyle tutarlı alan seçimleri tanımlanmalıdır.
+Bir kullanımın tüm cache tanımlarındaki request alanları anahtara katılır; tüm response pattern’leri kontrol edilir. Birden fazla request pattern ifadesi varsa ifadeler etkin alan yollarına göre sabit sıralanır; eşdeğer ifadeler bir kez kullanılır, her ifadenin kendi 0/1 kuralı korunur. Değerler tek bir `|` birleşiminde toplanır. Satır ID’leri, alan adları ve client kodu anahtara eklenmez. Aynı dış serviste aynı birleşimi üreten client’ların cache_key değerleri aynı olabilir. Kayıtlar service_usage_id ile ayrılır; farklı client’lar cache kaydı paylaşmaz.
 
 `pattern_order` bir satır önceliği değildir. Null, 0/1 dışındaki değer, boş/geçersiz ifade, tekrar eden alan veya alan sayısıyla uyuşmayan değer sayısı yapılandırma hatasıdır. Eski tanımlarda sıra numarası olarak 2, 3 gibi değerler kullanılmışsa çalıştırmadan önce anlamına göre 0 veya 1 yapılmalıdır.
 
